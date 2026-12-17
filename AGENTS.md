@@ -64,15 +64,20 @@ không lách sandbox và không tự chuyển sang Claude. Giới hạn mặc đ
 Trong playbook Claude, **spec e2e do Claude viết và chạy ngay** (retro E11-S03); `local-ci.sh e2e … -g` chạy production build (`E2E_SERVER=start`, nhanh và nhẹ), cả bộ chạy `next dev` như CI;
 riêng test admin mở iframe preview (khớp `DEV_GREP`) luôn chạy `next dev`.
 Ngoại lệ smoke: bộ `journey` chạy cả file trên mọi PR chạm `sections`, `core`, `leads`, `apps/web` (trừ lab/tài liệu/unit test); local mặc định production build, CI dùng `next dev`.
-**Phạm vi test** (23/10/2026): mỗi story chỉ test code mới của nó — unit/int package bị ảnh hưởng + test e2e mới/sửa
-(CI và local cùng phạm vi). **Regression toàn bộ** ở story thứ `regressionEvery` (8) kể từ lần regression
-gần nhất, đếm theo lịch sử hoàn thành `roadmap/story-history.json` (`story.mjs done` ghi khi story merge; `S.regression`): story đó chạy mọi bộ + build, PR gắn nhãn `regression`. Không theo epic, không nightly.
-**Visual regression / matrix** (25/10/2026) chỉ chạy khi đầu vào pixel đổi (`matrix`/`visual` trong `checks-map.mjs`) hoặc ở
-story regression. Thêm script mới, link workspace vào `package.json` hay đổi code không hiển thị không kéo bộ ảnh chụp; story
+**Phạm vi PR** gồm unit/int package bị ảnh hưởng, e2e mới/sửa và smoke bắt buộc theo checks-map.
+Chạy `pnpm audit --prod --audit-level high` trước bộ dài. `verify` kiểm lại audit trước Turbo.
+**Regression toàn bộ sau merge** chạy riêng theo `regressionEvery` (8). `S.regression.due` dự báo mốc,
+không mở rộng phạm vi PR. Sau merge, `story.mjs done` ghi lịch sử. Khi push lịch sử có mốc mới lên base,
+`regression.yml` chạy Workspace, Visual và Thumbnails. Xem [quy trình phát hành](TESTING.md#regression-sau-merge).
+Không tự gắn nhãn `regression` hoặc đẩy commit rỗng. Chỉ yêu cầu full trên PR khi người dùng chỉ định.
+**Visual regression / matrix** chạy khi đầu vào pixel đổi hoặc chạy full. Thêm script mới, link workspace vào `package.json` hay đổi code không hiển thị không kéo bộ ảnh chụp; story
 cần kiểm hình mà bảng không bật → sửa bảng (kèm test trong `checks-map.test.mjs`), không chạy tay.
 Trước test/e2e: `node scripts/agents/doctor.mjs`; lệnh dài qua `doctor.mjs run --idle <phút> -- <lệnh>` (dừng khi treo).
-Push thêm vào PR chỉ đổi `*.md` sau lần CI xanh → CI dùng lại kết quả đó (`scripts/ci/reuse-run.mjs`), không cần chờ;
-bằng chứng CI của AC ghi run id, tick AC ở commit `docs(roadmap): <ID> done` sau merge, không push commit tick lên PR.
+Sau 30 phút kể từ lúc bắt đầu story, báo thời gian đã dùng, bước chặn và dự kiến tiếp theo. Báo ngay khi lỗi hạ tầng lặp lại.
+Chỉ retry job hạ tầng một lần trên cùng SHA khi có bằng chứng. Lần hai cùng lỗi → `CI_BLOCKED`, lưu log và bàn giao.
+Tách lỗi đã tái hiện trên base thành việc riêng, giữ check đang đỏ và không tự bỏ qua điều kiện merge.
+Chỉ dùng lại CI cho Markdown khi `scripts/ci/reuse-run.mjs` xác nhận và ghi run nguồn.
+Với AC cần CI, ghi run id và tick AC ở commit `docs(roadmap): <ID> done` sau merge, không push commit tick lên PR.
 Chỉ báo "xong" khi typecheck + lint + test đều qua trên phần bị ảnh hưởng.
 
 ## 4. Quy tắc bắt buộc
@@ -195,7 +200,7 @@ Tiến độ: `/get-progress [ID|Ex]` (`… progress`) báo % story/epic + ướ
 ## 7. Định nghĩa hoàn thành (DoD) cho mọi story
 
 1. Mọi AC của story đạt, có bằng chứng (test, ảnh chụp, log).
-2. `typecheck`, `lint`, `test` qua (`build` ở story regression, xem §3); không còn vi phạm luật token (`pnpm lint:tokens` sau E2).
+2. `typecheck`, `lint`, `test` qua (CI build package đổi trên PR và build toàn bộ ở regression, xem §3); không còn vi phạm luật token (`pnpm lint:tokens` sau E2).
 3. Có test cho logic mới (unit với `node:test`/vitest; e2e Playwright cho luồng người dùng).
 4. Đã được review theo `reviewPolicy` (§6), mọi finding P0/P1 đã xử lý.
 5. Tài liệu (README package, roadmap) cập nhật nếu hành vi thay đổi.

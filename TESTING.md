@@ -71,12 +71,39 @@ có unit/integration hiện hữu và e2e cho luồng ứng dụng; `tooling/esl
 ## Chọn phạm vi và xử lý flaky
 
 Theo [AGENTS.md §3](AGENTS.md#3-lệnh): story thường chạy unit/int package bị ảnh hưởng và e2e mới/sửa;
-regression toàn bộ ở story thứ 8 kể từ lần regression gần nhất, đếm trong lịch sử hoàn thành `roadmap/story-history.json`.
+kiểm `pnpm audit --prod --audit-level high` trước khi chạy bộ dài. Audit lỗi thì xử lý trước Turbo.
 Ngoại lệ smoke E14-S02: `e2e:journey` chạy **cả file** khi PR chạm `packages/sections`, `packages/core`,
 `packages/leads`, `apps/web` (trừ lab, tài liệu và unit test), kể cả khi chỉ sửa một test journey hoặc không sửa spec.
 Fixture seed và hộp thư lead CMS cũng kích hoạt bộ này theo bảng. Local `bash scripts/local-ci.sh e2e journey`
 mặc định build/start cả admin + web; CI job riêng `journey` chạy `next dev`, upload `test-results/journey`.
 `scripts/ci/checks-map.mjs` là bảng chọn chung cho local và CI; visual/matrix chỉ bật khi đầu vào pixel đổi
-hoặc story regression. Sandbox Codex không chạy turbo, Prisma generate, Docker, dev server hay Playwright;
-Claude chạy các phần này. Xem mục **Test flaky đã biết** trong [README visual](tooling/visual/README.md)
+hoặc khi chạy toàn bộ. Quyền thực thi theo AGENTS.md §3 và §6. Xem mục **Test flaky đã biết** trong [README visual](tooling/visual/README.md)
 để xem bằng chứng và story xử lý; không tăng retry hoặc bỏ test để che lỗi.
+
+## Regression sau merge
+
+1. PR dùng phạm vi từ `scripts/ci/checks-map.mjs`, kể cả khi `S.regression.due` là true.
+   Nhãn `regression` chỉ dành cho yêu cầu chạy toàn bộ trên một PR cụ thể. Gắn nhãn không tự kích hoạt CI.
+2. Sau merge, ghi `node scripts/agents/story.mjs done <ID> --pr <số>` cùng commit cập nhật epic trên base.
+   Cứ 8 story, dòng mới trong `roadmap/story-history.json` có `regression: true`. Đây là mốc lịch, không chứng nhận pass.
+   Khi push, [Full regression](.github/workflows/regression.yml) đọc các dòng mới và chạy một lần trên HEAD
+   nếu có ít nhất một mốc. Các push không đến hạn chỉ kiểm lịch. Có thể chạy tay Full regression trên base.
+3. Kiểm Workspace (audit, build, DB, storage và e2e), Visual (compare, sections cả quarantine, matrix)
+   và Thumbnails trên cùng SHA. Lượt định kỳ so ảnh với cha của commit lịch sử. Kiểm ảnh theo diff vẫn chạy trên PR.
+   Ghi URL run, SHA, kết quả và chủ xử lý vào bàn giao. Không dùng run chỉ kiểm lịch để xác nhận regression.
+4. Trước phát hành, người phụ trách phải xác nhận lượt full gần nhất đến hạn đã xanh. Nếu thất bại, thiếu run
+   hoặc bị hủy, giữ phát hành, tạo việc xử lý riêng và chạy lại Full regression sau sửa. Đây là bước kiểm của
+   người phát hành, repo chưa có cổng tự động chặn deploy.
+
+### Khi CI kéo dài
+
+- Ghi giờ bắt đầu, thời lượng từng lệnh và SHA. Sau 30 phút báo bước chặn, thời gian dự kiến và phương án.
+  Theo dõi job đang chạy theo trạng thái. Phân biệt timeout, shutdown, lỗi assertion và thiếu dữ liệu.
+  Chỉ kết luận thiếu RAM khi có bằng chứng. Job admin in RAM và RSS mỗi phút, không in đối số hay biến môi trường.
+- Khi chạy toàn bộ, admin dùng 4 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
+  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/4 --list` cho cả 4 chỉ số.
+  So danh sách với `bash scripts/local-ci.sh e2e admin --list`, đảm bảo không thiếu và không trùng.
+  Bỏ `--list` để chạy thật. Tách dữ liệu dùng một lần giữa các test và kiểm từng ca có thể chạy độc lập.
+- Job bị ngắt do hạ tầng chỉ chạy lại một lần trên cùng SHA. Nếu vẫn lỗi, lưu run/job ID, bước cuối,
+  log, số ca chưa chạy và điều kiện tiếp tục. Không retry cả workflow để tìm lượt xanh.
+  Lỗi assertion cần tái hiện, so với base và kiểm sau sửa. Không đánh dấu đạt cho test bị bỏ qua.

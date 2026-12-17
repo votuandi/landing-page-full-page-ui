@@ -24,6 +24,11 @@ on:
   pull_request:
     branches: [mono-repo-multi-tenent]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      periodic:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,7 +68,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
           # Story regression (nhãn PR `regression`, routing.json regressionEvery) hoặc chạy tay → toàn bộ.
-          FULL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
+          FULL: ${{ inputs.periodic || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
         run: |
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
           # workflow_dispatch, push đầu tiên hoặc before không còn → chạy đủ.
@@ -72,7 +77,7 @@ jobs:
           node scripts/ci/checks-map.mjs "$BASE" --github-output "${args[@]}"
 
   baseline:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent'
+    if: github.event_name != 'pull_request' && !inputs.periodic && github.ref == 'refs/heads/mono-repo-multi-tenent'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 20
     steps:
@@ -99,7 +104,7 @@ jobs:
   # Story thường: ảnh trang công khai khi đầu vào của nó đổi + chỉ test sections mới/sửa; regression: toàn bộ.
   compare:
     needs: changes
-    if: github.event_name == 'pull_request' && (needs.changes.outputs.visual == 'true' || needs.changes.outputs.sections_e2e == 'true')
+    if: (inputs.periodic || github.event_name == 'pull_request') && (needs.changes.outputs.visual == 'true' || needs.changes.outputs.sections_e2e == 'true')
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 25
     steps:
@@ -122,10 +127,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.periodic && 'HEAD^' || format('origin/{0}', github.base_ref) }}
         run: |
           snapshot_dir="$GITHUB_WORKSPACE/tooling/visual/__screenshots__/linux"
-          merge_base=$(git merge-base HEAD "origin/$BASE_REF")
+          merge_base=$(git merge-base HEAD "$BASE_REF")
           # Latest successful base run with identical visual inputs (docs-only commits do not run visual.yml).
           run_id=$(bash scripts/ci/visual-baseline-run.sh "$merge_base") || run_id=""
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
@@ -182,7 +187,7 @@ jobs:
 
   matrix:
     needs: changes
-    if: (github.event_name == 'pull_request' || github.ref == 'refs/heads/mono-repo-multi-tenent') && needs.changes.outputs.matrix == 'true'
+    if: (inputs.periodic || github.event_name == 'pull_request' || github.ref == 'refs/heads/mono-repo-multi-tenent') && needs.changes.outputs.matrix == 'true'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 25
     strategy:
@@ -206,14 +211,14 @@ jobs:
           key: visual-chromium-${{ runner.os }}-${{ hashFiles('tooling/visual/package.json') }}
       - run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
       - name: Restore complete matrix baseline or generate this shard at exact base
-        if: github.event_name == 'pull_request'
+        if: inputs.periodic || github.event_name == 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.periodic && 'HEAD^' || format('origin/{0}', github.base_ref) }}
         run: |
           snapshot_dir="$GITHUB_WORKSPACE/tooling/visual/__screenshots__/linux"
-          merge_base=$(git merge-base HEAD "origin/$BASE_REF")
+          merge_base=$(git merge-base HEAD "$BASE_REF")
           # Latest successful base run with identical visual inputs (docs-only commits do not run visual.yml).
           run_id=$(bash scripts/ci/visual-baseline-run.sh "$merge_base" matrix-baseline) || run_id=""
           if [ -n "$run_id" ] && gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
@@ -236,11 +241,11 @@ jobs:
           fi
       - run: pnpm turbo run build --filter=web
       - name: Generate baseline shard (budget 6 minutes)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !inputs.periodic
         run: pnpm --filter @solar/visual matrix:update --project=${{ matrix.project }} --shard=${{ matrix.shard }}/8
         timeout-minutes: 6
       - name: Compare section shard (budget 6 minutes)
-        if: github.event_name == 'pull_request'
+        if: inputs.periodic || github.event_name == 'pull_request'
         shell: bash
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
@@ -263,7 +268,7 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: success() && github.event_name != 'pull_request'
+        if: success() && github.event_name != 'pull_request' && !inputs.periodic
         with:
           name: matrix-baseline-${{ matrix.project }}-${{ matrix.shard }}
           path: tooling/visual/__screenshots__/linux
@@ -271,7 +276,7 @@ jobs:
           if-no-files-found: error
 
   matrix-baseline:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent'
+    if: github.event_name != 'pull_request' && !inputs.periodic && github.ref == 'refs/heads/mono-repo-multi-tenent'
     needs: matrix
     runs-on: ubuntu-latest
     steps:

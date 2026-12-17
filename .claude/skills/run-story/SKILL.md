@@ -90,7 +90,8 @@ thiếu `ponytail`/`codegraph`). Quy tắc `AGENTS.md` (token, schema, tenant, e
 5. `mkdir -p <S.runDir>`. **Kiểm môi trường**: `node scripts/agents/doctor.mjs` (Docker/Postgres/Redis, Prisma client,
    cổng e2e có server treo, git lock/rebase dở). `✘` mà sửa được bằng lệnh nó in → sửa; cần người dùng (bật Docker, kill
    tiến trình của sandbox cần admin) → báo một dòng, đi tiếp phần không cần DB; không tự chẩn đoán nhiều lượt. Chạy lại
-   doctor sau khi phiên bị ngắt/khởi động lại và trước mỗi lượt e2e. `S.regression.due` → báo người dùng "story regression".
+   doctor sau khi phiên bị ngắt/khởi động lại và trước mỗi lượt e2e. Chạy `pnpm audit --prod --audit-level high` trước bộ dài.
+   Ghi giờ bắt đầu. Sau 30 phút báo thời gian, blocker, ETA và phương án. Xem TESTING.md mục Regression sau merge.
 6. Đồ thị code theo `S.graphs`: chạy lệnh trong `S.graphs.codegraph` (`codegraph sync` hoặc `codegraph init -y`, đặt
    `CODEGRAPH_TELEMETRY=0`); `S.graphs.graphify` là `stale: …` → chạy nền lệnh đó (chỉ cần khi story có câu hỏi kiến
    trúc/tài liệu).
@@ -216,8 +217,7 @@ Cả hai trường hợp: câu hỏi `[chặn]` → AskUserQuestion, ghi câu tr
 Rồi **chạy hết "Kiểm local bắt buộc"** mà `verify` in ra (bảng `scripts/ci/checks-map.mjs`, cùng bảng CI dùng; không
 tự chọn bớt). **Phạm vi = code mới của story** (quyết định 23/10/2026): `db` (unit/int package bị ảnh hưởng) + chỉ test e2e
 mới/sửa (`-g '<tên test>'`, hoặc cả file spec khi đổi hook/helper); bộ e2e không có spec đổi → cảnh báo "code mới phải
-được cover" thay vì chạy cả bộ. **Story regression** (`S.regression.due`, story thứ `regressionEvery` kể từ lần regression gần nhất): `verify` in mọi bộ
-toàn bộ + build. Trước khi chạy: `node scripts/agents/doctor.mjs`; mỗi lệnh chạy nền qua
+được cover" thay vì chạy cả bộ. `S.regression.due` chỉ dự báo mốc sau merge. Trước khi chạy: `node scripts/agents/doctor.mjs`; mỗi lệnh chạy nền qua
 `node scripts/agents/doctor.mjs run --idle 8 -- <lệnh>` (treo → exit 124 ngay, không chờ timeout 20′). Test mới phải
 **xanh ở local trước push**; local không chạy được (Docker tắt, cổng bị giữ) → dừng, hỏi người dùng — không dùng CI làm
 debugger (E7-S14: 3 vòng CI × 20′ cho 3 lỗi spec chạy local 2′ là thấy). Ghi kết quả + SHA vào report "Lệnh kiểm tra".
@@ -282,9 +282,7 @@ Codex là người viết → làm bước này trong cùng lượt `solar-story
    hoặc `gh label list`; tạo nếu thiếu bằng MCP hoặc `gh label create "<nhãn>" --description "Người viết chính"`.
    Sau đó gắn nhãn bằng MCP hoặc `gh pr edit <số> --add-label "<nhãn>"`. Kiểm lại title, labels và reviewer trong body.
    Không thêm workflow có quyền ghi để gắn nhãn. Nếu lỗi quyền, ghi lỗi và phần còn chờ trong report.
-   `S.regression.due` → gắn thêm nhãn `regression` (tạo nếu thiếu, mô tả "Regression toàn bộ") rồi
-   `git commit --allow-empty -m "ci: regression [<ID>]"` + push: mọi lần push của PR mang nhãn chạy CI toàn bộ, kể cả
-   test `@quarantine` (gắn nhãn không tự chạy CI — tránh lượt chạy toàn skipped che kết quả đỏ). PR thường: phạm vi story.
+   Không tự gắn nhãn regression hay tạo commit rỗng khi đến hạn. Ghi `CODE_COMPLETE` sau khi local đạt.
 
 ## Bước 6 — Review theo routing và sửa tới khi merge được
 
@@ -303,16 +301,16 @@ Gọi skill `pr-review` với số PR và `--reviewer <S.reviewer>` (`--agent cl
    **Gộp push**: mỗi push = một vòng CI ~20′. Sửa tài liệu/roadmap/README phát sinh trong lúc chờ → gộp vào lần push sửa
    kế tiếp hoặc commit cuối cùng trước khi báo người dùng; không push riêng một commit tài liệu khi CI đang chạy.
 3. Chờ CI, quay lại 1. Lặp tới khi PR **merge được**: `VERDICT: APPROVE`, không còn mục chưa cover, CI xanh trên commit
-   code cuối (commit chỉ `*.md` sau đó không chờ — CI tự dùng lại kết quả), không conflict với base. Mục `[ngoài agent]`
+   code cuối (chỉ dùng lại CI khi reuse-run.mjs xác nhận, ghi run nguồn), không conflict với base. Mục `[ngoài agent]`
    cần CI (vd. AC "chạy trên Windows/Ubuntu") → CI xanh thì ghi run id làm bằng chứng; AC tick ở Bước 7, không push lên PR.
 4. Dừng sớm, hỏi người dùng khi: finding lặp lại 2 vòng không sửa được, cần quyết định phạm vi/dependency/AC, hoặc quá
    5 vòng sửa. **Vòng 2** mà một finding còn "sửa một phần" hoặc bản sửa sinh P1 mới cùng chỗ → không vá tiếp: Claude
    gọi tên bất biến, liệt kê mọi nơi áp dụng (`codegraph callers`), viết bảng test cho cả lớp lỗi rồi mới giao sửa
    (một commit thiết kế lại có test).
-5. **CI đỏ**: đối chiếu danh sách flaky đã biết trong `tooling/visual/README.md`. Chạy lại job lỗi một lần; vẫn đỏ →
-   chạy đúng test đó trên base (`VISUAL_WEB_ROOT` trỏ worktree base, chép `packages/db/generated`) để phân biệt hồi quy
-   và flaky. Kết luận flaky phải có log của base; ghi đúng tên test và dòng (`verification-before-completion`). Flaky mới
-   → thêm vào danh sách.
+5. **CI đỏ**. Ghi job, run, SHA và bước lỗi. Timeout/shutdown có bằng chứng → báo ngay và chỉ retry job lỗi
+   một lần trên cùng SHA. Lặp lại → `CI_BLOCKED`, bàn giao log, số ca chưa chạy và điều kiện tiếp tục.
+   Lỗi assertion phải tái hiện, so với base nếu nghi có sẵn. Chỉ kết luận flaky với bằng chứng theo TESTING.md.
+   Tách việc ngoài scope, giữ chặn merge. Chỉ ghi `MERGE_READY` khi đạt đủ điều kiện bước 3.
 
 Claude điều phối, quản lý git và đọc verdict; review Claude dùng subagent độc lập, trừ ngoại lệ vòng sửa nhỏ
 đúng điều kiện trong skill pr-review. Sau mỗi vòng sửa, reviewer theo S.reviewer review lại SHA cuối.
@@ -325,5 +323,5 @@ design pass / review), số vòng review–sửa, issue và case chưa cover đ�
 **"PR #<số> sẵn sàng merge — bạn tự merge."** **Không tự merge.** Khi người dùng báo PR đã merge: trên base, gắn ✅ vào heading story + link PR trong
 `S.epicFile` (cùng lúc tick AC `[ngoài agent]` kèm run id CI đã ghi ở bước 6), commit `docs(roadmap): <ID> done`,
 hỏi trước khi push. Cùng commit đó ghi lịch sử: `node scripts/agents/story.mjs done <ID> --pr <số>` (thêm dòng vào
-`roadmap/story-history.json`; story regression tự được ghi `regression: true` → bộ đếm `S.regression` về 0). Trước khi switch/pull base:
+`roadmap/story-history.json`; mốc đến hạn được ghi `regression: true`). Push lịch sử kích hoạt Full regression riêng khi có mốc mới. Ghi URL và SHA cho người phụ trách phát hành. Trước khi switch/pull base:
 `git log origin/<base>..<base>` rỗng (commit chưa push của phiên trước → hỏi người dùng, E7-S14 suýt lệch base).
