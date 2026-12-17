@@ -873,7 +873,7 @@ test("host errors have no login; cross-tenant/platform/client credentials and co
   await page.screenshot({ path: info.outputPath("admin-dashboard.png"), fullPage: true });
 });
 
-test("temporary password forces change; expired temporary password fails; editor has neither menu nor page access", async ({ page }, info) => {
+test("temporary password forces change; expired temporary password fails", async ({ page }) => {
   await login(page, "expired_admin", password(), "nang-luong-solar");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Mật khẩu tạm đã hết hạn");
   await login(page, "nangluongsolar_admin", password(), "nang-luong-solar");
@@ -886,7 +886,9 @@ test("temporary password forces change; expired temporary password fails; editor
   await page.getByLabel("Nhập lại mật khẩu mới").fill(next);
   await page.getByRole("button", { name: "Lưu mật khẩu mới" }).click();
   await expect(page.getByRole("heading", { name: "Bảo vệ quyền truy cập" })).toBeVisible();
-  await page.context().clearCookies();
+});
+
+test("editor has neither menu nor page access to restricted settings", async ({ page }, info) => {
   await login(page, "editor_admin");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();

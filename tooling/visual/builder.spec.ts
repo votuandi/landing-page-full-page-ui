@@ -35,8 +35,11 @@ const panel = (page: Page) => page.getByRole("region", { name: "Thuộc tính se
 const panelValues = (page: Page) => panel(page).locator('input[type="text"]').evaluateAll(list => list.map(el => (el as HTMLInputElement).value));
 async function editInline(page: Page, text: string, path: string) {
   const target = heroText(page, text);
-  await target.hover();
-  await expect(canvas(page).locator("[data-builder-editable]")).toBeAttached();
+  // Saved text is visible before the preview refresh finishes. The canvas ignores mousemove while pending.
+  await expect(async () => {
+    await target.hover();
+    await expect(canvas(page).locator("[data-builder-editable]")).toBeAttached({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   await target.dblclick();
   await expect(canvas(page).locator(`[data-builder-inline][data-path="${path}"]`)).toBeAttached();
   await expect(canvas(page).locator("main [contenteditable]")).toHaveCount(1);
