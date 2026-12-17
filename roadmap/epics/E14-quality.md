@@ -64,7 +64,8 @@
 - **AC**: [x] 0 vi phạm axe mức serious/critical trên 15 preset. (`tooling/visual/a11y.spec.ts` 62/62 PASS local: 15 preset × 390/1440 × light/dark + bàn phím carousel + tên nút hotline)
 - Agent: Codex · Cỡ: M
 
-### E14-S07 · Tài liệu & bàn giao
+### E14-S07 · Tài liệu & bàn giao ✅ [PR #92](https://github.com/votuandi/landing-page-full-page-ui/pull/92)
+- Ngoại lệ CI do người dùng cho phép khi merge. [Workspace 50073689527](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50073689527) bị hủy ở admin (1/2) hai lần. Local đủ 68 ca theo nhóm. Mốc regression chỉ ghi nhận lượt chạy, chưa đạt toàn bộ.
 - **Chi tiết**: README từng package; `docs-public/` (không bị `.gitignore` như `/docs`) cho hướng dẫn khách dùng CMS; runbook vận hành
   (deploy, rollback, khôi phục, xử lý tên miền lỗi); cập nhật `AGENTS.md` khi quy ước đổi.
 - **AC**: [x] Một dev mới (hoặc agent mới) dựng môi trường dev và hoàn thành một story nhỏ chỉ dựa vào tài liệu.

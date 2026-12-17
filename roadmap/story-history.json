@@ -48,6 +48,12 @@
       "pr": 90,
       "mergedAt": "2026-11-25",
       "regression": false
+    },
+    {
+      "id": "E14-S07",
+      "pr": 92,
+      "mergedAt": "2026-12-17",
+      "regression": true
     }
   ]
 }
