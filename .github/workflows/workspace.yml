@@ -240,6 +240,10 @@ jobs:
     if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'regression') && '["1/2","2/2"]' || '[""]') }}
     services:
       redis:
         image: redis:7-alpine
@@ -287,15 +291,16 @@ jobs:
         run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
       - if: needs.changes.outputs.admin_e2e == 'true'
         env:
+          SHARD: ${{ matrix.shard }}
           GREP: ${{ needs.changes.outputs.admin_grep }}
           FILES: ${{ needs.changes.outputs.admin_files }}
           # next dev restarts at 80% of its heap (default 50% of RAM, 8 GB here) and drops in-flight requests.
           NODE_OPTIONS: --max-old-space-size=12288
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.admin.config.ts --project=chromium $FILES ${GREP:+--grep "$GREP"}
+        run: pnpm --filter @solar/visual exec playwright test --config playwright.admin.config.ts --project=chromium ${SHARD:+--shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: admin-browser-evidence
+          name: admin-browser-evidence-${{ strategy.job-index }}
           path: tooling/visual/test-results/admin
   journey:
     needs: changes

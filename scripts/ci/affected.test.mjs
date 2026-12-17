@@ -63,3 +63,13 @@ test("không còn workflow trigger theo branch template cũ", () => {
     assert.doesNotMatch(readFileSync(join(workflows, file), "utf8"), /template-\d+|\bminwy\b|yarn/, file);
   }
 });
+
+test("workspace.yml: admin chia đôi regression, PR thường giữ nguyên bộ lọc", () => {
+  const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
+  const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
+  assert.match(admin, /fail-fast: false/);
+  assert.ok(admin.includes(`contains(github.event.pull_request.labels.*.name, 'regression') && '["1/2","2/2"]' || '[""]'`));
+  assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
+  assert.ok(admin.includes('--project=chromium ${SHARD:+--shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
+  assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));
+});
