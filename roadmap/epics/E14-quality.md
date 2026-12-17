@@ -67,7 +67,8 @@
 ### E14-S07 · Tài liệu & bàn giao
 - **Chi tiết**: README từng package; `docs-public/` (không bị `.gitignore` như `/docs`) cho hướng dẫn khách dùng CMS; runbook vận hành
   (deploy, rollback, khôi phục, xử lý tên miền lỗi); cập nhật `AGENTS.md` khi quy ước đổi.
-- **AC**: [ ] Một dev mới (hoặc agent mới) dựng môi trường dev và hoàn thành một story nhỏ chỉ dựa vào tài liệu.
+- **AC**: [x] Một dev mới (hoặc agent mới) dựng môi trường dev và hoàn thành một story nhỏ chỉ dựa vào tài liệu.
+  - Bằng chứng local tại `901fe1b` trên worktree mới, web và CMS trả 200, đăng nhập chuyển hướng 303 về dashboard 200, worker chạy 32 giây. Agent sửa README của core và qua 41 test. Lượt kiểm lại hướng dẫn đã sửa xác nhận cài đặt, nạp secret worker và bài tập tài liệu qua 12/12 test.
 - Agent: Claude · Cỡ: S
 
 ### E14-S08 · Ổn định e2e: ảnh chụp trang chủ trên base và test flaky đã biết
