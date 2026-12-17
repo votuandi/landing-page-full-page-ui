@@ -186,7 +186,7 @@ test("stale: chữ bị xóa khỏi source mà spec vẫn tìm → báo; chữ c
   }
 });
 
-test("regression: đếm story-history.json từ dòng regression gần nhất; story thứ `regressionEvery` chạy full + build; `done` ghi lịch sử", () => {
+test("regression: đếm story-history.json từ dòng regression gần nhất; story đến hạn vẫn kiểm theo diff; `done` ghi lịch sử", () => {
   const root = mkdtempSync(join(tmpdir(), "solar-regression-"));
   try {
     const scripts = join(root, "scripts", "agents"), epics = join(root, "roadmap", "epics");
@@ -200,7 +200,7 @@ test("regression: đếm story-history.json từ dòng regression gần nhất; 
     const history = join(root, "roadmap", "story-history.json");
     const story = (...args) => spawnSync(process.execPath, [join(scripts, "story.mjs"), ...args], { cwd: root, encoding: "utf8" });
     const due = (id) => { const S = JSON.parse(story("info", id).stdout); return { due: S.regression.due, since: S.regression.since, checks: S.checks }; };
-    const filtered = [`pnpm turbo run typecheck lint test --filter=...[${routing.base}]`];
+    const filtered = ["pnpm audit --prod --audit-level high", `pnpm turbo run typecheck lint test --filter=...[${routing.base}]`];
 
     // Chưa có lịch sử: không story nào bị gán sẵn là regression trước khi đủ nhịp.
     assert.deepEqual(due("E0-S01"), { due: false, since: 0, checks: filtered });
@@ -208,7 +208,7 @@ test("regression: đếm story-history.json từ dòng regression gần nhất; 
     assert.equal(story("done", "E0-S01", "--pr", "2").status, 0);
     assert.deepEqual(due("E0-S02"), { due: false, since: 1, checks: filtered });
     assert.equal(story("done", "E0-S02", "--pr", "3").status, 0);
-    assert.deepEqual(due("E0-S03"), { due: true, since: 2, checks: ["pnpm turbo run typecheck lint test build"] }, "story thứ 3 = regression");
+    assert.deepEqual(due("E0-S03"), { due: true, since: 2, checks: filtered }, "story thứ 3 = regression");
     // `done` của story thứ 3 tự ghi regression: true → bộ đếm về 0.
     assert.equal(story("done", "E0-S03", "--pr", "4").status, 0);
     const entries = JSON.parse(readFileSync(history, "utf8")).stories;
@@ -233,4 +233,42 @@ test("doctor run: lệnh không ra output quá --idle phút bị dừng (exit 12
   const ok = spawnSync(process.execPath, [doctor, "run", "--idle", "1", "--", process.execPath, "-e", "console.log('xong'); process.exit(3)"], { encoding: "utf8" });
   assert.equal(ok.status, 3);
   assert.match(ok.stdout, /xong/);
+});
+
+test("verify: chặn ngay khi audit lỗi, mốc regression không kéo e2e vào PR tài liệu", () => {
+  const root = mkdtempSync(join(tmpdir(), "solar-audit-"));
+  try {
+    copyScripts(root);
+    const scripts = join(root, "scripts", "agents"), epics = join(root, "roadmap", "epics");
+    mkdirSync(epics, { recursive: true });
+    const routing = JSON.parse(readFileSync(join(source, "routing.json"), "utf8"));
+    writeFileSync(join(scripts, "routing.json"), JSON.stringify({ ...routing, regressionEvery: 1 }));
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages: []\n");
+    writeFileSync(join(epics, "E00-fixture.md"), "### E0-S05 · Fixture\n- [x] AC\n");
+    const git = (...args) => {
+      const result = spawnSync("git", ["-c", "user.email=a@b", "-c", "user.name=t", ...args], { cwd: root });
+      assert.equal(result.status, 0, result.stderr.toString());
+    };
+    git("init", "-q", "-b", routing.base);
+    git("add", ".");
+    git("commit", "-qm", "base");
+    git("switch", "-qc", "chore/E0-S05-fixture");
+    writeFileSync(join(root, "README.md"), "docs\n");
+    git("add", "README.md");
+    git("commit", "-qm", "docs: fixture [E0-S05]");
+    const win = process.platform === "win32";
+    writeFileSync(join(root, ".git/info/exclude"), "\npnpm\npnpm.cmd\n", { flag: "a" });
+    writeFileSync(join(root, win ? "pnpm.cmd" : "pnpm"), win ? "@exit /b 1\r\n" : "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const result = spawnSync(process.execPath, [join(scripts, "run.mjs"), "verify", "E0-S05"], {
+      cwd: root, env: { ...process.env, PATH: root + (win ? ";" : ":") + process.env.PATH }, encoding: "utf8",
+    });
+    assert.equal(result.status, 1, result.stderr);
+    const report = JSON.parse(readFileSync(join(root, ".agent-runs/E0-S05/verify.json"), "utf8"));
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.problems, []);
+    assert.deepEqual(report.requiredChecks, []);
+    assert.deepEqual(report.checks.map(c => [c.cmd, c.ok]), [["pnpm audit --prod --audit-level high", false]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

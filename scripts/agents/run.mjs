@@ -139,12 +139,10 @@ function verify(id, { skipChecks }) {
   const changed = lines(git("diff", "--name-only", `${S.base}...HEAD`));
   for (const s of staleTestStrings(S.base)) problems.push(`Chữ đã xóa khỏi source nhưng test vẫn dùng: ${s}`);
   // Cùng bảng với CI (scripts/ci/checks-map.mjs): chạy hết trước khi push, ghi kết quả vào report "Lệnh kiểm tra".
-  // Story thường: unit/int (db) + chỉ test e2e mới/sửa của story; story regression: mọi bộ toàn bộ.
-  const full = S.regression?.due ?? false;
   const quote = (text) => `'${text.replace(/'/g, `'\\''`)}'`;
-  const scope = e2eScope(changed, specDiff(S.base), { full });
+  const scope = e2eScope(changed, specDiff(S.base));
   const requiredChecks = [
-    ...(full ? Object.keys(CHECKS) : affectedChecks(changed, { links: manifestLinks(S.base, changed) })).filter((name) => !name.startsWith("e2e:") && CHECKS[name].cmd.startsWith("bash"))
+    ...affectedChecks(changed, { links: manifestLinks(S.base, changed) }).filter((name) => !name.startsWith("e2e:") && CHECKS[name].cmd.startsWith("bash"))
       .map((name) => ({ name, cmd: CHECKS[name].cmd })),
     ...scope.filter((s) => s.mode !== "none").map((s) => ({ name: s.name, cmd: `${CHECKS[s.name].cmd}${
       s.mode === "grep" ? ` -g ${quote(s.grep)}` : s.mode === "files" ? ` ${s.files.map((f) => f.replace("tooling/visual/", "")).join(" ")}` : ""}` })),
@@ -166,6 +164,7 @@ function verify(id, { skipChecks }) {
       const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
       log += `\n===== ${cmd} (exit ${r.status}) =====\n${out}`;
       checks.push({ cmd, ok: r.status === 0, seconds: Math.round((Date.now() - started) / 1000), tail: r.status === 0 ? "" : tail(out, 40) });
+      if (r.status !== 0 && cmd.startsWith("pnpm audit ")) break;
     }
     writeFileSync(join(S.runDir, "checks.log"), log);
   }
@@ -190,7 +189,7 @@ function verify(id, { skipChecks }) {
   // Tóm tắt ngắn cho Claude — log đầy đủ ở checks.log.
   console.log(`VERIFY ${result.ok ? "PASS" : "FAIL"} ${id} · branch ${branch} · ${commits.length} commit · ${changed.length} file · AC ${result.ac}`);
   for (const c of checks) console.log(`  ${c.ok ? "✔" : "✘"} ${c.cmd} (${c.seconds}s)`);
-  if (full) console.log(`  ★ Story regression (${S.regression.since} story đã xong từ lần regression ${S.regression.lastRegression}): chạy mọi bộ toàn bộ + gắn nhãn PR "regression"`);
+  if (S.regression.due) console.log("  ★ Full regression sẽ chạy riêng khi push lịch sử sau merge. PR này vẫn kiểm theo diff.");
   if (requiredChecks.length) console.log(`  → Kiểm local bắt buộc (chạy trước push; trước đó: node scripts/agents/doctor.mjs):\n${requiredChecks.map((c) => `      ${c.name}: ${c.cmd}`).join("\n")}`);
   for (const p of problems) console.log(`  ! ${p}`);
   for (const w of warnings) console.log(`  ⚠ ${w}`);
@@ -277,7 +276,7 @@ _Chờ reviewer theo policy; ghi verdict, SHA cuối, vòng sửa và tóm tắt
 
 - [${v?.ok ? "x" : " "}] Mọi AC đạt và có bằng chứng
 - [ ] typecheck · lint · test qua, có bằng chứng lệnh/exit code
-- [ ] Build qua khi buildPolicy yêu cầu (regression: story đến lượt regression; CI build package đổi mọi PR)
+- [ ] Build qua khi buildPolicy yêu cầu (CI build package đổi trên PR, full regression sau merge)
 - [ ] \`lint:tokens\` qua sau E2; ảnh 390/1440 cho story UI
 - [ ] Có test cho logic mới và e2e cho luồng người dùng phù hợp
 - [ ] Review theo policy trên SHA cuối; mọi finding P0/P1 đã xử lý

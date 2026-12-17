@@ -53,7 +53,7 @@ Prompt ghi "Tự review" → bạn dễ có cùng điểm mù với người vi�
   ảnh hưởng" và `packages/db/src/__tests__/conformance.test.ts` (hoặc test preset × gói) chạy quy tắc đó trên mọi preset,
   seed demo, fixture. Thiếu → "Chưa cover". `codegraph impact` không thấy file dữ liệu — tự grep preset JSON/seed.
 - **Kiểm local theo phạm vi story** (`[verify]`): `verify.json` → `requiredChecks` (unit/int package bị ảnh hưởng + test
-  e2e mới/sửa; story regression: mọi bộ) phải có kết quả trên đúng SHA được review (report "Lệnh kiểm tra"). Thiếu hoặc
+  e2e mới/sửa và smoke theo bảng, kể cả PR đến mốc regression) phải có kết quả trên đúng SHA được review (report "Lệnh kiểm tra"). Thiếu hoặc
   khác SHA → "Chưa cover". Code mới không có unit/int hay e2e nào cover (cảnh báo "code mới phải được cover" của
   `verify`) → "Chưa cover". Không đòi chạy cả bộ e2e ở story thường; không viết "suy luận không hồi quy" thay cho kết quả.
 - **Report của người viết**: có dòng "Skill đã dùng" và mục "Tự review" (bước 4.5); thiếu → P2, ghi vào kết quả.

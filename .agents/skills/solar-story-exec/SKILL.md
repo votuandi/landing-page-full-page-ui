@@ -57,8 +57,7 @@ Lệnh git chỉ đọc (`git status`, `git diff`, `git log`, `git show origin/t
   (PowerShell: đọc từng dòng vào `$env:`). **Không tự tải/cài Postgres, pnpm, codegraph, trình duyệt, chứng chỉ, proxy.**
   Thiếu công cụ → ghi `BLOCKED` một dòng nêu thiếu gì, không tự dựng.
 - **Phạm vi test — chỉ code mới của story** (quyết định 23/10/2026): chạy test của file/package đang sửa
-  (`node --test <file>`, `pnpm --filter <pkg> test|typecheck|lint`). Không chạy full suite/regression — Claude chạy
-  regression theo nhịp (`S.regression`). Mọi lệnh dài ghi ra file
+  (`node --test <file>`, `pnpm --filter <pkg> test|typecheck|lint`). Full regression theo lịch chạy riêng sau merge. Kiểm audit production trước bộ dài. Mọi lệnh dài ghi ra file
   (`… > <runDir>/<tên>.log 2>&1; tail -n 30 <runDir>/<tên>.log`), chỉ đọc đuôi/tóm tắt — không để output vào ngữ cảnh.
 - **Codex trong sandbox không chạy**: `pnpm turbo …` (kéo `@solar/db:build` → `prisma generate` lỗi EPERM, xóa dở
   Prisma client — E7-S14 mất ~30′), `prisma generate`, `next dev`/dev server, Playwright/`local-ci.sh e2e`. Tiến trình

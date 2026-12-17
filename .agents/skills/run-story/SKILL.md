@@ -66,7 +66,9 @@ Vai thực tế là Codex coordinator + planner/implementer/tester/reviewer suba
   Git bị khóa → xin quyền đúng cơ chế, không nhờ worker lách quyền.
 - Tạo `S.runDir/run-state.json`: ID, stage, base/branch, effective roles, agent IDs, plan,
   tested/reviewed SHA, PR URL và blockers. PR đã có → đọc review/CI rồi resume, không tạo trùng.
-- Chạy doctor và CodeGraph (`CODEGRAPH_TELEMETRY=0`). Doctor lỗi → sửa nguyên nhân được phép,
+- Ghi `startedAt` và giữ thời điểm gốc khi resume. Sau 30 phút báo thời gian, blocker, ETA và phương án.
+Đọc [TESTING.md](../../../TESTING.md#regression-sau-merge) cho lịch sau merge và quy tắc retry.
+Chạy doctor và CodeGraph (`CODEGRAPH_TELEMETRY=0`). Doctor lỗi → sửa nguyên nhân được phép,
   không kill tiến trình không rõ chủ. DB/quyền thiếu → làm phần độc lập và ghi checks bị chặn.
 
 ## 1. Planner và “grill me”
@@ -101,8 +103,8 @@ Thiếu thiết kế/đổi scope lớn → trả planner và Codex chính quy�
 
 Sau khi writer đã dừng, spawn tester mới. Tester tự đọc AC/plan/diff, tìm case thiếu và chạy lệnh thật.
 Mở `verification-before-completion`, `webapp-testing` khi e2e, skill debug khi lỗi. Chạy doctor trước test.
-Lấy scope từ checks-map, plan, `S.regression`: typecheck/lint/test package bị ảnh hưởng, lint token khi liên quan,
-DB/e2e mới/sửa, smoke journey theo bảng; full suite/build khi policy yêu cầu. Pixel đổi → visual/matrix theo bảng;
+Chạy `pnpm audit --prod --audit-level high` trước bộ dài. Lấy scope từ checks-map và plan: typecheck/lint/test package bị ảnh hưởng, lint token khi liên quan,
+DB/e2e mới/sửa, smoke journey theo bảng; kiểm build theo policy. `S.regression.due` chỉ dự báo lịch sau merge. Pixel đổi → visual/matrix theo bảng;
 thiếu trigger thì sửa bảng kèm test. Không tự bỏ required check.
 
 Tester được thêm test/fixture được giao; bug production → trả implementer sửa, không âm thầm sửa rồi tự xác nhận.
@@ -130,7 +132,7 @@ do Codex subagent, không để reviewer Claude, “Claude chạy lại” hoặ
 reviewer cùng loại model nhưng phiên độc lập. Không sửa helper/routing chỉ để đổi attribution của phiên.
 
 Kiểm PR mở theo head/base: có → cập nhật; chưa có → GitHub connector, rồi `gh pr create --body-file`.
-Lưu `pr.json`, gắn `agent:codex`, `regression` nếu đến lượt theo cơ chế kích hoạt CI của repo.
+Lưu `pr.json`, gắn `agent:codex`. Không tự gắn `regression` hoặc tạo commit rỗng khi đến hạn.
 Pixel đổi → ghi `Visual intended: …` đúng quy ước. Không bắt người dùng tự tạo PR.
 `--no-pr` → dừng PARTIAL sau test/commit, ghi rõ chưa có PR/review độc lập/CI nếu chưa chạy.
 
@@ -147,7 +149,11 @@ CHANGES_REQUESTED hoặc CI/conflict chặn merge → lặp:
 2. Tester chạy lại test tái hiện + package/checks bị ảnh hưởng và verify; Codex chính kiểm output, commit/push.
 3. Reviewer độc lập review SHA cuối (có thể followup reviewer cũ, không dùng worker vừa sửa/test).
    Theo vòng sau của `solar-pr-review`: mục cũ, diff vòng sửa, hồi quy; rebase/đổi scope lớn → review toàn PR lại.
-4. Kiểm CI bắt buộc tại head SHA cuối, conflict và yêu cầu merge của repo. CI đỏ → tìm nguyên nhân,
+4. Ghi `CODE_COMPLETE` khi local đạt. Theo dõi từng job, ghi URL, SHA, thời lượng và bước lỗi.
+   Timeout/shutdown có bằng chứng → báo ngay, retry riêng job hạ tầng tối đa một lần trên cùng SHA.
+   Nếu lặp lại, ghi `CI_BLOCKED` và HANDOFF, không tự chạy lại. Không coi cancelled là pass.
+   Tái hiện lỗi assertion trên base nếu nghi có sẵn. Tách việc ngoài scope, giữ blocker tới khi xử lý.
+   Kiểm CI bắt buộc tại head SHA cuối, conflict và yêu cầu merge của repo. CI đỏ → tìm nguyên nhân,
    sửa và kiểm local trước push; flaky chỉ kết luận khi có bằng chứng theo quy ước repo.
    Commit chỉ Markdown được tái dùng CI theo `reuse-run.mjs` thì lưu bằng chứng run nguồn và việc tái dùng hợp lệ,
    không yêu cầu chạy lại chỉ để đổi SHA; không tự suy rằng mọi kết quả cũ đều còn dùng được.
@@ -164,6 +170,7 @@ Cập nhật state/report sau mỗi bước: stage, agent IDs, artifact, tested/
 Chỉ tái dùng evidence khi kiểm được còn áp dụng cho code hiện tại. Report chỉ ghi skill thật sự mở và lệnh/log thật;
 log worker không có định dạng CLI cũ thì ghi agent ID/evidence thực tế, không bịa log để qua `run.mjs skills`.
 PARTIAL/BLOCKED → `HANDOFF.md` nêu bước tiếp theo/điều kiện tiếp tục, không mặc định chờ Claude.
-Đủ điều kiện → báo link PR, vai/worker, số vòng sửa, evidence local/CI, P2 còn lại và “PR sẵn sàng merge — bạn tự merge”.
+Đủ điều kiện → ghi `MERGE_READY`, báo link PR, vai/worker, số vòng sửa, evidence local/CI, P2 còn lại và “PR sẵn sàng merge — bạn tự merge”.
 Chỉ ghi `story.mjs done`, heading hoàn thành và evidence hoàn thành/CI trong commit `docs(roadmap): <ID> done`
 sau merge theo `AGENTS.md`. Test evidence và tick AC có bằng chứng local vẫn ghi trước PR; không đánh dấu story xong trước merge.
+Sau khi push lịch sử có mốc mới, ghi URL Full regression và SHA vào bàn giao phát hành. Theo dõi riêng với PR đã merge.
