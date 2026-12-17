@@ -58,7 +58,10 @@ Chiến lược và cổng độ phủ: [TESTING.md](TESTING.md); `pnpm --filter
 (test DB thật) và `… e2e <tenant|preview|admin|production|sections|journey>` — bộ nào phải chạy lấy từ bảng
 `scripts/ci/checks-map.mjs` (`run.mjs verify` in ra; CI dùng cùng bảng để chọn job và test). Sandbox Codex không dùng được
 Docker, nên Claude chạy các bước này; Codex trong sandbox cũng không chạy `pnpm turbo`, `prisma generate`, dev server, Playwright.
-Vì vậy **spec e2e do Claude viết và chạy ngay** (retro E11-S03); `local-ci.sh e2e … -g` chạy production build (`E2E_SERVER=start`, nhanh và nhẹ), cả bộ chạy `next dev` như CI;
+Riêng workflow **Codex `$run-story`** ở §6 dùng quyền thực tế của phiên: worker Codex được viết/chạy e2e,
+DB/dev server/Playwright và checks cần thiết khi môi trường cho phép; bị chặn thì xin quyền đúng cơ chế hoặc báo blocker,
+không lách sandbox và không tự chuyển sang Claude. Giới hạn mặc định ở đoạn này áp dụng cho playbook Claude giao Codex.
+Trong playbook Claude, **spec e2e do Claude viết và chạy ngay** (retro E11-S03); `local-ci.sh e2e … -g` chạy production build (`E2E_SERVER=start`, nhanh và nhẹ), cả bộ chạy `next dev` như CI;
 riêng test admin mở iframe preview (khớp `DEV_GREP`) luôn chạy `next dev`.
 Ngoại lệ smoke: bộ `journey` chạy cả file trên mọi PR chạm `sections`, `core`, `leads`, `apps/web` (trừ lab/tài liệu/unit test); local mặc định production build, CI dùng `next dev`.
 **Phạm vi test** (23/10/2026): mỗi story chỉ test code mới của nó — unit/int package bị ảnh hưởng + test e2e mới/sửa
@@ -121,7 +124,19 @@ section variant / theme theo skill `solar-section-variant` và `solar-theme-port
 
 ## 6. Phối hợp Claude Code ↔ Codex
 
-Mỗi story chạy bằng playbook **`/run-story <ID|next>`** trong Claude Code (skill `.claude/skills/run-story`):
+Trong Claude Code, mỗi story chạy bằng playbook **`/run-story <ID|next>`** (skill `.claude/skills/run-story`).
+
+**Workflow riêng cho Codex — `$run-story <ID|next>`**, tại `.agents/skills/run-story/SKILL.md`:
+Codex chính điều phối subagent/worker riêng cho **plan → implement (cả design pass/e2e nếu có) → test → tạo PR → reviewer mới độc lập**.
+Planner hỏi sâu người dùng ("grill me") khi thiếu quyết định chặn; đủ thông tin thì tiếp tục, không bắt buộc duyệt plan trừ `--confirm`.
+Review chặn merge → implementer sửa, tester kiểm lại, reviewer độc lập review SHA cuối, lặp tới khi đủ điều kiện merge;
+giữ chặn an toàn 5 vòng/không tiến triển, không agent nào tự merge.
+Đây là ngoại lệ được người dùng yêu cầu cho phân vai Claude/Codex bên dưới và skill `solar-story-plan`/`solar-story-exec`:
+không cần Claude duyệt plan, quản lý Git, design pass, viết/chạy e2e hoặc review; Codex chính làm Git/PR theo quyền thực tế,
+worker không đổi branch/commit/push. Reviewer không từng tham gia plan/implement/test và dùng context mới.
+Giữ mọi quy tắc chất lượng/test/tenant/token/schema/entitlement; chỉ thay phân vai và giới hạn môi trường lịch sử bằng quyền thực tế.
+Không sửa `routing.json`; lưu effective roles theo phiên và sửa attribution trong body PR sinh từ helper cho đúng người làm.
+Các bước 1–5 dưới đây và routing mặc định tiếp tục áp dụng cho **playbook Claude**.
 
 1. **Plan** → `roadmap/plans/<ID>.md`, theo `"planPolicy"` trong `scripts/agents/routing.json`. Hiện tại `claude`:
    Claude tự khảo sát và viết plan cho mọi story; Codex chỉ implement và không viết plan/brief. Lựa chọn khác `budget`:

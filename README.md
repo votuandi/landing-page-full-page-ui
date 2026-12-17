@@ -49,10 +49,12 @@ Theme cung cấp token thiết kế; preset ghép các section dùng chung schem
    Media/email cấu hình thêm khi cần theo README từng app. Không chép secret vào tài liệu.
 
 4. Mở ba terminal tại gốc repo; **mỗi terminal** nạp biến bước 2 (`source <(bash scripts/local-ci.sh env)`).
-   Worker không đọc `.env.local`, chỉ nhận biến từ shell; trước khi chạy worker:
+   Trong terminal worker, lấy secret từ file đã cấu hình cho web ở bước 3:
 
    ```bash
-   export REVALIDATE_SECRET=<giống web> WEB_REVALIDATE_URLS=http://localhost:3000/api/revalidate
+   REVALIDATE_SECRET=$(env -u REVALIDATE_SECRET node --env-file=apps/web/.env.local -p 'process.env.REVALIDATE_SECRET || ""')
+   export REVALIDATE_SECRET="${REVALIDATE_SECRET:?Cần cấu hình REVALIDATE_SECRET ở bước 3}"
+   export WEB_REVALIDATE_URLS=http://localhost:3000/api/revalidate
    ```
 
    Rồi mỗi terminal chạy một lệnh:
@@ -97,11 +99,37 @@ Theme cung cấp token thiết kế; preset ghép các section dùng chung schem
 | tokens | [README](packages/tokens/README.md) |
 | ui | [README](packages/ui/README.md) |
 
+## Làm việc với AI
+
+[AGENTS.md](AGENTS.md) là nguồn quy tắc chung; `CLAUDE.md` import file này. Skill đã có ở
+`.agents/skills/` (Codex) và `.claude/skills/` (Claude); nguồn skill bên ngoài ghi trong `skills-lock.json`.
+Không cần cài lại hoặc thêm dependency runtime để dùng các skill này.
+
+- Trong Claude Code: `/run-story <ID|next>` chạy playbook từ plan đến PR và review; `/get-progress` xem tiến độ.
+- Trong Codex: `$run-story <ID|next>` điều phối subagent riêng cho plan → implement → test → tạo PR →
+  review độc lập; tự lặp sửa/test/review đến khi PR merge được. Planner hỏi sâu khi thiếu quyết định;
+  `--confirm` để duyệt plan trước implement. Codex xử lý Git/PR theo quyền thực tế, không cần giao Claude;
+  xem ngoại lệ workflow trong `AGENTS.md` §6. Người dùng tự merge.
+- Việc nhỏ: mô tả kết quả mong muốn, màn hình/luồng bị ảnh hưởng và cách kiểm chứng; agent vẫn tuân thủ `AGENTS.md`.
+- Trước test: `node scripts/agents/doctor.mjs`. Phạm vi kiểm tra và hạn chế sandbox lấy theo `AGENTS.md` §3.
+
+MCP của Claude nằm ở `.mcp.json`, của Codex ở `.codex/config.toml`: Next DevTools, Context7 và Playwright.
+Claude còn cấu hình CodeGraph CLI (`CODEGRAPH_TELEMETRY=0`). Các lệnh trong `.mcp.json` gọi trực tiếp
+`npx`/`codegraph`, không phụ thuộc `cmd.exe`; máy chạy agent phải có chúng trong `PATH`.
+Sau khi đổi cấu hình MCP, mở lại phiên agent để nạp cấu hình.
+
+Môi trường theo repo: Node theo `.nvmrc`, phiên bản trình quản lý gói theo `packageManager`, dependency theo lockfile.
+Graphify là Python tool riêng, được skill Graphify hướng dẫn cài bằng `uv tool install graphifyy`.
+Database/e2e cần Docker và hạ tầng từ `bash scripts/local-ci.sh up`; workflow Codex giao tester worker chạy
+theo quyền thực tế, ghi blocker nếu môi trường không cho phép. Playbook Claude giữ phân vai trong `AGENTS.md`.
+
 ## Làm một story
 
 Đọc [AGENTS.md](AGENTS.md), [roadmap](roadmap/README.md) và [chiến lược test](TESTING.md).
-Chọn việc bằng `node scripts/agents/story.mjs next`, rồi dùng `/run-story <ID|next>` trong Claude Code.
-Plan được duyệt trước implementation; kiểm local trước CI, review trước merge; agent không tự merge.
+Chọn việc bằng `node scripts/agents/story.mjs next`, rồi dùng `$run-story <ID|next>` trong Codex hoặc
+`/run-story <ID|next>` trong Claude Code. Codex tự tiếp tục khi plan đủ quyết định; thêm `--confirm` nếu muốn
+duyệt plan trước implementation. Playbook Claude duyệt plan theo `AGENTS.md` §6.
+Kiểm local trước CI, review trước merge; agent không tự merge.
 Kiểm theo loại thay đổi, trước tiên chạy `node scripts/agents/doctor.mjs`:
 
 | Đổi gì | Chạy |
