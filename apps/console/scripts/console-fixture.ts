@@ -31,10 +31,17 @@ async function main() {
       const site = await repo.site.create({ name, themeId: "t15", profile: { name } });
       await repo.domain.create({ siteId: site.id, hostname: slug + ".solar.localhost", status: "active", isPrimary: true, verificationToken: id });
       process.stdout.write(site.id);
+    } else if (action === "dnsError") {
+      const repo = forTenant(db, id);
+      for (const hostname of [id + ".test", "www." + id + ".test"]) {
+        const row = await repo.domain.first({ where: { hostname, status: "pending" } });
+        assert.ok(row);
+        await repo.domain.update(row.id, { status: "error", lastCheckedAt: new Date() });
+      }
     } else if (action === "activate") {
       const repo = forTenant(db, id);
       const row = await repo.domain.first({ where: { hostname: id + ".test" } });
-      assert.ok(row?.checkRequestedAt);
+      assert.ok(row?.checkRequestedAt && row.lastCheckedAt && row.checkRequestedAt > row.lastCheckedAt);
       await repo.domain.update(row.id, { status: "active", lastCheckedAt: new Date() });
     } else if (action === "expire") {
       const expired = await platformSession.updateMany({

@@ -31,7 +31,7 @@ export function normalizeApex(raw: string, platform: string) {
   if (input.length > 1024 || /[\s\p{Cc}/\\@%:?#]/u.test(input)) throw new SiteDomainError("invalid");
   const host = domainToASCII(input).toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
   const labels = host.split(".");
-  if (host.length > 249 || labels.length < 2 || isIP(host) || host.startsWith("www.") || platformHost(host, platform)
+  if (("_solar-verify." + host).length > 253 || labels.length < 2 || isIP(host) || host.startsWith("www.") || platformHost(host, platform)
     || labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) throw new SiteDomainError("invalid");
   return host;
 }
@@ -42,13 +42,14 @@ async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, 
   if (!site) throw new SiteDomainError("missing");
   const enabled = can(site.tenant, "customDomain", { disabled });
   const domains = await tx.domain.findMany({ where: { tenantId, siteId }, orderBy: { hostname: "asc" },
-    select: { id: true, hostname: true, status: true, isPrimary: true, sslProvider: true, lastCheckedAt: true, verificationToken: true } });
+    select: { id: true, hostname: true, status: true, isPrimary: true, sslProvider: true, lastCheckedAt: true, checkRequestedAt: true, verificationToken: true } });
   const used = new Set<string>();
-  const rows = domains.map(row => {
+  const rows = domains.map(({ checkRequestedAt, ...row }) => {
     const platform = platformHost(row.hostname, platformDomain);
     const custom = !platform && row.status !== "removed";
     if (custom) used.add(row.hostname.replace(/^www\./, ""));
     return { ...row, platform, lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+      checkPending: custom && checkRequestedAt !== null && (!row.lastCheckedAt || checkRequestedAt > row.lastCheckedAt),
       verificationToken: custom && enabled ? row.verificationToken : null };
   });
   return { tenant: site.tenant, model: { rows, enabled, used: used.size, limit: limit(site.tenant, "domains") } };

@@ -11,3 +11,10 @@ test("normalizes an IDN and rejects invalid or platform hostnames", () => {
     assert.throws(() => normalizeApex(raw, platform), SiteDomainError, raw);
   }
 });
+
+test("leaves room for the verification TXT name after normalization", () => {
+  const apex = ("a".repeat(63) + ".").repeat(3) + "b".repeat(47);
+  assert.equal(("_solar-verify." + apex).length, 253);
+  assert.equal(normalizeApex("www." + apex, "solar.vn"), apex);
+  assert.throws(() => normalizeApex(apex + "b", "solar.vn"), SiteDomainError);
+});

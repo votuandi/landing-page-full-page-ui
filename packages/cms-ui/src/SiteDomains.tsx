@@ -5,7 +5,7 @@ const statuses = { pending: "Chờ xác minh", verified: "Đã xác minh", activ
 type Provider = "caddy" | "cloudflare";
 type Row = {
   id: string; hostname: string; isPrimary: boolean; platform: boolean; status: keyof typeof statuses;
-  sslProvider: Provider; lastCheckedAt: string | null; verificationToken: string | null;
+  sslProvider: Provider; checkPending: boolean; lastCheckedAt: string | null; verificationToken: string | null;
 };
 type Props = {
   rows: Row[]; enabled: boolean; used: number; limit: number;
@@ -87,7 +87,7 @@ function DnsGuide({ row, platformDomain, vpsIp }: { row: Row } & Pick<Props, "pl
 }
 
 export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp, canManage, consoleMode, action, refreshAction }: Props) {
-  const pending = rows.some(row => row.status === "pending" || row.status === "verified");
+  const pending = rows.some(row => row.checkPending || row.status === "pending" || row.status === "verified");
   useEffect(() => {
     if (!pending) return;
     const interval = setInterval(() => {

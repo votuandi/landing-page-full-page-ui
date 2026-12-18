@@ -7,7 +7,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "activate") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "dnsError" | "activate") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -171,13 +171,24 @@ test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính 
     await page.getByRole("button", { name: "Thêm tên miền" }).click();
     const apex = page.getByRole("article", { name: host, exact: true });
     await expect(apex).toContainText("Chờ xác minh");
-    await expect(page.getByRole("article", { name: "www." + host, exact: true })).toBeVisible();
+    const www = page.getByRole("article", { name: "www." + host, exact: true });
+    await expect(www).toContainText("Chờ xác minh");
     const primary = apex.getByRole("button", { name: "Đặt làm tên miền chính" });
+    await expect(primary).toBeDisabled();
+    // Neither host can keep polling alive through a pending or verified status.
+    fixture("dnsError");
+    await page.reload();
+    await expect(apex).toContainText("Lỗi");
+    await expect(www).toContainText("Lỗi");
     await expect(primary).toBeDisabled();
     await apex.getByRole("button", { name: "Kiểm tra ngay" }).click();
     await expect(page).toHaveURL(/ok=check$/);
+    await expect(apex).toContainText("Lỗi");
+    await expect(www).toContainText("Lỗi");
     fixture("activate");
     await expect(primary).toBeEnabled({ timeout: 35000 });
+    await expect(apex).toContainText("Đang hoạt động");
+    await expect(www).toContainText("Lỗi");
     await apex.locator("summary").click();
     await expect(apex.getByText("Tenten", { exact: true })).toBeVisible();
     await page.screenshot({ path: info.outputPath("domains.png"), fullPage: true });

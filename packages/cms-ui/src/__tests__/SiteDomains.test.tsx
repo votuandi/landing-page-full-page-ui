@@ -1,11 +1,12 @@
 import { button, click, mount } from "./dom.ts";
+import { act, useState } from "react";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SiteDomains, DomainNotice } from "../SiteDomains.tsx";
 
 const row = { id: "1", hostname: "client.vn", status: "pending", isPrimary: false, platform: false,
-  sslProvider: "caddy", lastCheckedAt: null, verificationToken: "unique-token" } as const;
+  sslProvider: "caddy", checkPending: false, lastCheckedAt: null, verificationToken: "unique-token" } as const;
 const props = { rows: [row], used: 1, limit: 3, enabled: true, canManage: true, consoleMode: true,
   platformDomain: "host.vn", provider: "caddy" as const, action: async () => {}, refreshAction: async () => {} };
 
@@ -69,4 +70,37 @@ test("copy actions use the exact DNS names and values", async () => {
     Reflect.deleteProperty(navigator, "clipboard");
     view.unmount();
   }
+});
+
+for (const status of ["error", "active"] as const) test(`recheck ${status} without pending siblings refreshes until results arrive`, async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const original = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  t.after(() => { globalThis.FormData = original; });
+  const refreshed = t.mock.fn();
+  function Fixture() {
+    const [phase, setPhase] = useState("idle");
+    const rows = ["client.vn", "www.client.vn"].map((hostname, index) => ({
+      ...row, hostname, id: String(index + 1), status: !index && phase === "done" ? "active" as const : status,
+      checkPending: !index && phase === "requested", lastCheckedAt: !index && phase === "done" ? "2026-12-18T02:00:00Z" : null,
+    }));
+    return <SiteDomains {...props} rows={rows} action={data => {
+      assert.equal(data.get("operation"), "check");
+      assert.equal(data.get("domainId"), "1");
+      setPhase("requested");
+    }} refreshAction={() => { refreshed(); setPhase("done"); }} />;
+  }
+  const view = await mount(<Fixture />);
+  try {
+    t.mock.timers.tick(15000);
+    assert.equal(refreshed.mock.callCount(), 0);
+    await click(button(view.container, "Kiểm tra ngay"));
+    await act(async () => t.mock.timers.tick(15000));
+    assert.equal(refreshed.mock.callCount(), 1);
+    const apex = view.container.querySelector("article")!;
+    assert.match(apex.textContent!, /Đang hoạt động/);
+    assert.match(apex.textContent!, /Lần kiểm tra gần nhất/);
+    t.mock.timers.tick(30000);
+    assert.equal(refreshed.mock.callCount(), 1);
+  } finally { view.unmount(); }
 });
