@@ -72,7 +72,7 @@
   - Bằng chứng local tại `901fe1b` trên worktree mới, web và CMS trả 200, đăng nhập chuyển hướng 303 về dashboard 200, worker chạy 32 giây. Agent sửa README của core và qua 41 test. Lượt kiểm lại hướng dẫn đã sửa xác nhận cài đặt, nạp secret worker và bài tập tài liệu qua 12/12 test.
 - Agent: Claude · Cỡ: S
 
-### E14-S08 · Ổn định e2e: ảnh chụp trang chủ trên base và test flaky đã biết
+### E14-S08 · Ổn định e2e: ảnh chụp trang chủ trên base và test flaky đã biết ✅ [PR #94](https://github.com/votuandi/landing-page-full-page-ui/pull/94)
 **Là** người duy trì, **tôi muốn** CI e2e không đỏ ngẫu nhiên, **để** job đỏ luôn là lỗi thật và PR không phải điều tra lại.
 - **Chi tiết** (bằng chứng trong `tooling/visual/README.md` › "Test flaky đã biết", retro E7-S03 / ADR D22):
   - `visual.spec.ts:5 › /`: job `baseline` của base đỏ (`410d78d`, `6c7b888`, ≈174–232 nghìn pixel khác) nên job
@@ -83,9 +83,10 @@
   - `preset-home.spec.ts:79`: chờ hydrate xong trước khi bấm nút theme.
   - Cập nhật danh sách flaky: test đã sửa chuyển khỏi bảng; thêm hướng dẫn chạy lại một test trên base (`VISUAL_WEB_ROOT`).
 - **AC**:
-  - [ ] Job `baseline` của base xanh 5 lần chạy liên tiếp (`gh run rerun`), `visual.spec.ts:5` không cần nới ngưỡng.
+  - [x] Job `baseline` của base xanh 5 lần chạy liên tiếp (`gh run rerun`), `visual.spec.ts:5` không cần nới ngưỡng.
+    [Run 50215670428](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50215670428) trên `f4a4cb8`, lượt 1–5 đều qua 64/64, gồm cả bốn ảnh trang chủ mỗi lượt.
   - [x] `tenant.spec.ts:175` và `preset-home.spec.ts:79` qua 10/10 lần với `--repeat-each=10` chạy song song (local hoặc CI).
     Local trên `eca6413`, hai worker, không retry. Ca EN qua 10/10 (1,6 phút), đổi theme qua 10/10 (1,2 phút).
   - [x] Bảng "Test flaky đã biết" không còn ba mục trên. Đã kiểm tra bảng và hướng dẫn `VISUAL_WEB_ROOT` trong `tooling/visual/README.md`.
-- **Ảnh local** trên `7910f83` giữ ngưỡng 0,005. Trang chủ qua 20/20 (bốn tổ hợp × năm lượt, ba worker, không retry), compare 64/64. Chờ xác nhận riêng trên base sau merge.
+- **Ảnh local** trên `7910f83` giữ ngưỡng 0,005. Trang chủ qua 20/20 (bốn tổ hợp × năm lượt, ba worker, không retry), compare 64/64.
 - Phụ thuộc: — · Agent: Codex · Cỡ: S
