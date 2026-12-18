@@ -53,6 +53,7 @@ export const workerEnv = z.object({ ...common,
   PLATFORM_DATABASE_URL: database("app_platform"), REVALIDATE_SECRET: optional(text), WEB_REVALIDATE_URLS: httpList,
 });
 export const consoleEnv = z.object({ ...common, PLATFORM_DATABASE_URL: database("app_platform"),
+  PLATFORM_DOMAIN: domain, CONSOLE_ALLOWED_IPS: optional(text),
   CONSOLE_SESSION_SECRET: secret, ADMIN_SESSION_SECRET: optional(secret),
 }).superRefine((env, ctx) => {
   if (env.CONSOLE_SESSION_SECRET === env.ADMIN_SESSION_SECRET) ctx.addIssue({ code: "custom", path: ["CONSOLE_SESSION_SECRET"], message: "phải khác ADMIN_SESSION_SECRET" });

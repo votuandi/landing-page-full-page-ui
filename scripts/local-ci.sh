@@ -105,6 +105,7 @@ DEV_GREP='builder|content editor|xem trước|appearance'
 e2e() {
   load_env
   local cfg=${1:-admin}; shift || true
+  if [ "$cfg" = console ]; then E2E_SERVER=dev; fi
   local project=(); case "$cfg" in admin|journey) project=(--project=chromium) ;; esac
   # E11-S03: two `next dev --webpack` servers per admin run (3–7 GB each) ran Windows out of commit and crashed VS Code
   # 8 times; cold compiles also caused most local timeouts. Single tests (`-g`) therefore run on production builds: 2 lead

@@ -243,3 +243,14 @@ test("E7-S10: link workspace ngoài matrix/visual không kéo bộ ảnh chụp;
   assert.ok(affectedChecks(["apps/web/package.json"], { links: { "apps/web/package.json": ["packages/sections/"] } }).includes("matrix"),
     "link tới package thuộc matrix vẫn chạy");
 });
+
+test("E15-S02: console kiểm tra truy cập trên ứng dụng riêng, không kéo ảnh website", () => {
+  const spec = "tooling/visual/console.spec.ts";
+  for (const file of ["apps/console/src/proxy.ts", "tooling/visual/playwright.console.config.ts", spec]) {
+    assert.deepEqual(affectedChecks([file]), ["e2e:console"]);
+  }
+  const diff = `diff --git a/${spec} b/${spec}
++const fixture = 1;`;
+  assert.deepEqual(scope([spec], diff)["e2e:console"], { name: "e2e:console", mode: "files", files: [spec] });
+  assert.ok(affectedChecks(["packages/auth/src/realm.ts"]).includes("e2e:console"));
+});

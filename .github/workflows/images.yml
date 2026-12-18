@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [web, admin]
+        app: [web, admin, console]
     services:
       postgres:
         image: postgres:16-alpine
@@ -72,12 +72,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/db-setup
-      - name: Throwaway admin session secret
+      - name: Throwaway session secret
         shell: bash
         run: |
           secret=$(openssl rand -hex 32)
           echo "::add-mask::$secret"
-          echo "ADMIN_SESSION_SECRET=$secret" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.app }}" == console ]]; then
+            echo "CONSOLE_SESSION_SECRET=$secret" >> "$GITHUB_ENV"
+          else
+            echo "ADMIN_SESSION_SECRET=$secret" >> "$GITHUB_ENV"
+          fi
       - uses: docker/setup-buildx-action@v3
       - name: Build and load (no publishing before smoke)
         uses: docker/build-push-action@v6

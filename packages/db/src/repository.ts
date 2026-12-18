@@ -1,3 +1,4 @@
+import { platformAdmins } from "./platformAdmins.ts";
 import { collectRefs, collectionSchemas, migrateSectionData, sectionRegistry } from "@solar/sections";
 import type { Prisma } from "../generated/client.ts";
 import { platformClient, resolveTenantHost, resolveTenantSlug, isPlatformDb, type Db, type PlatformDb } from "./client.ts";
@@ -180,6 +181,7 @@ function platformRepository(db: PlatformDb) {
       findByHostname: (hostname: string) => client.domain.findUnique({ where: { hostname } }),
       resolve: (hostname: string): Promise<HostRecord | null> => resolveTenantHost(db, hostname),
     },
+    admins: platformAdmins(db),
     customer: client.customer, platformAdmin: client.platformAdmin, platformSession: client.platformSession,
     ghostGrant: client.ghostGrant, platformSetting: client.platformSetting,
     outbox: outboxRepository(db),

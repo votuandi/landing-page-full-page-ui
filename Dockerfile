@@ -22,6 +22,11 @@ COPY --from=prune /app/out/full/ ./
 RUN pnpm turbo run build --filter="$APP" --env-mode=loose \
     && mkdir -p "apps/$APP/public"
 
+# The runtime has no package manager or TS loader. Bundle the bootstrap command with its dependencies.
+RUN if [ "$APP" = console ]; then cd apps/console && pnpm exec esbuild scripts/create-admin.ts \
+    --platform=node --format=esm --bundle --outfile=.next/standalone/apps/console/create-admin.mjs \
+    --banner:js="import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"; fi
+
 # The standalone server only needs the node binary; leaving npm/yarn/corepack behind keeps web under 250 MB.
 FROM alpine:3.23 AS runner
 ARG APP

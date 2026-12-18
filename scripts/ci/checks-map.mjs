@@ -84,6 +84,12 @@ export const CHECKS = {
       "packages/cache/", "apps/admin/src/lib/previewUrl.ts", "tooling/visual/preview.spec.ts", "tooling/visual/playwright.preview.config.ts"],
     specs: ["tooling/visual/preview.spec.ts"],
   },
+  "e2e:console": {
+    cmd: "bash scripts/local-ci.sh e2e console",
+    paths: [...shared, "apps/console/", "packages/auth/", "packages/db/", "packages/env/", "packages/ui/", "packages/themes/",
+      "tooling/visual/console.spec.ts", "tooling/visual/playwright.console.config.ts"],
+    specs: ["tooling/visual/console.spec.ts"],
+  },
   "e2e:admin": {
     cmd: "bash scripts/local-ci.sh e2e admin",
     paths: [...shared, "apps/admin/", "packages/cms-ui/", "packages/auth/", "packages/db/", "packages/plans/", "packages/platform/",

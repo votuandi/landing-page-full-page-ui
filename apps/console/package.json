@@ -1,0 +1,43 @@
+{
+  "name": "console",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack --port 3002",
+    "build": "next build --webpack",
+    "start": "next start --port 3002",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "tsx --test src/__tests__/*.test.ts scripts/create-admin.test.ts",
+    "lint:tokens": "solar-lint-tokens src"
+  },
+  "dependencies": {
+    "@solar/env": "workspace:*",
+    "@solar/auth": "workspace:*",
+    "@solar/db": "workspace:*",
+    "@solar/core": "workspace:*",
+    "@solar/ui": "workspace:*",
+    "@solar/tokens": "workspace:*",
+    "@solar/themes": "workspace:*",
+    "next": "16.4.6",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "zod": "4.6.6",
+    "ioredis": "5.10.0"
+  },
+  "devDependencies": {
+    "@solar/config": "workspace:*",
+    "@solar/eslint-plugin": "workspace:*",
+    "@types/node": "^20",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
+    "autoprefixer": "^10.4.20",
+    "eslint": "9.39.5",
+    "esbuild": "0.28.2",
+    "eslint-config-next": "16.4.6",
+    "postcss": "^8.4.40",
+    "tailwindcss": "^3.4.1",
+    "tsx": "4.23.15",
+    "typescript": "^5"
+  }
+}
