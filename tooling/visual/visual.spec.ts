@@ -41,9 +41,15 @@ for (const route of routes) {
     await page.waitForLoadState("networkidle");
     await page.waitForFunction(() => Array.from(document.images).every((image) => image.complete));
     if (route === "/") {
-      // A failed decode can leave a blank tile even when complete is true. Never baseline a broken home image.
+      // Full-page capture can reselect responsive sources after decode. Routing disables the
+      // HTTP cache, so even the same URL may be fetched again and paint blank during capture.
       await page.evaluate(async () => {
         await document.fonts.ready;
+        for (const image of document.images) {
+          if (!image.srcset || !image.currentSrc) continue;
+          image.src = image.currentSrc;
+          image.removeAttribute("srcset");
+        }
         await Promise.all(Array.from(document.images, image => image.decode()));
       });
     } else {

@@ -116,8 +116,11 @@ VISUAL_WEB_ROOT="$base_root" pnpm --filter @solar/visual visual:test visual.spec
 git worktree remove "$base_root"
 ```
 
-Trang chủ chờ các tab dự án chuyển từ bố cục SSR sang bố cục tương tác trước khi cuộn,
-rồi kiểm tra font và giải mã toàn bộ ảnh trước khi chụp. Giữ ngưỡng 0,005.
+Trang chủ chờ các tab dự án chuyển từ bố cục SSR sang bố cục tương tác trước khi cuộn.
+Khi chụp toàn trang, Chromium có thể tải lại ảnh trong `srcset` dù đã giải mã xong.
+Trace cho thấy ảnh minh họa gói hộ gia đình (`home-solar-tall.webp`, rộng 384 px)
+bị tải lại lúc chụp và để lại vùng trống. Harness giữ URL `currentSrc` mà trình duyệt
+đã chọn theo viewport, chờ font và giải mã ảnh trước khi chụp. Giữ ngưỡng 0,005.
 
 Config tenant không đọc `VISUAL_WEB_ROOT`. Chạy hai lệnh dưới đây từ cây mã cần kiểm sau
 `local-ci.sh up`. `TENANT_EN_REPEAT=1` chọn riêng test EN và dùng chung một lần tạo và dọn
