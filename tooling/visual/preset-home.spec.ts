@@ -77,18 +77,27 @@ test("preset routes isolate chrome, validate ids/theme and expose all configured
 });
 
 test("home and subpages share widgets, dark mode, menu and quote cart", async ({ page }) => {
-  await page.addInitScript(() => { sessionStorage.setItem("t15-consult-shown", "1"); });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("t15-consult-shown", "1");
+    if (location.pathname === "/") localStorage.setItem("t15-theme", "dark");
+  });
   await page.goto("/");
   await expect(page.locator("header")).toHaveCount(1);
   await expect(page.locator("footer")).toHaveCount(1);
   await expect(page.locator('[data-widget="theme-switch"]')).toBeHidden();
   const themeButton = page.locator("[data-section-type=site-header] header").getByRole("button", { name: /giao diện/ });
+  // SSR always offers dark mode. Only the hydrated switch reads the current dark theme.
+  await expect(themeButton).toHaveAccessibleName("Chuyển sang giao diện sáng");
+  await themeButton.click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(themeButton).toHaveAccessibleName("Chuyển sang giao diện tối");
   await themeButton.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/san-pham");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("[data-section-type=site-header]")).toHaveCount(1);
   await expect(page.locator("[data-section-type=site-footer]")).toHaveCount(1);
+  await expect(themeButton).toHaveAccessibleName("Chuyển sang giao diện sáng");
   await themeButton.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.locator("[data-section-type=site-header] header").getByRole("button", { name: "EN" }).click();
