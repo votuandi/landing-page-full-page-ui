@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  h1 { @apply mb-5 text-2xl font-bold; }
+  h2 { @apply mb-3 text-lg font-semibold; }
+  a { @apply text-primary underline underline-offset-4; }
+  :focus-visible { @apply outline outline-2 outline-offset-4 outline-primary; }
+}
+
+@layer components {
+  .panel { @apply rounded-card border border-line/15 bg-bg-elevated p-5 sm:p-7; }
+  .action { @apply min-h-11 rounded-button bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-strong; }
+  .quiet { @apply inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary hover:underline; }
+  .field { @apply block text-sm font-semibold; }
+  .field input { @apply mt-2 block min-h-11 w-full min-w-0 rounded-button border border-line/30 bg-bg-elevated px-3 font-normal text-fg; }
+  .notice { @apply mb-4 rounded-button bg-bg-sun p-3 text-sm text-accent-ink; }
+}

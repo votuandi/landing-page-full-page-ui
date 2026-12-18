@@ -43,6 +43,9 @@ jobs:
       db: ${{ steps.map.outputs.db }}
       storage: ${{ steps.map.outputs.storage }}
       admin: ${{ steps.map.outputs.admin }}
+      console_e2e: ${{ steps.map.outputs.console_e2e }}
+      console_grep: ${{ steps.map.outputs.console_grep }}
+      console_files: ${{ steps.map.outputs.console_files }}
       admin_e2e: ${{ steps.map.outputs.admin_e2e }}
       admin_grep: ${{ steps.map.outputs.admin_grep }}
       admin_files: ${{ steps.map.outputs.admin_files }}
@@ -125,7 +128,7 @@ jobs:
         run: docker logs solar-storage-minio
   db:
     needs: changes
-    if: needs.changes.outputs.db == 'true' || needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
+    if: needs.changes.outputs.console_e2e == 'true' || needs.changes.outputs.db == 'true' || needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 35
     services:
@@ -192,6 +195,13 @@ jobs:
         run: pnpm --filter @solar/db test:coverage
       - if: needs.changes.outputs.db == 'true'
         run: pnpm --filter web test:tenant
+      - if: needs.changes.outputs.console_e2e == 'true'
+        run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
+      - if: needs.changes.outputs.console_e2e == 'true'
+        env:
+          GREP: ${{ needs.changes.outputs.console_grep }}
+          FILES: ${{ needs.changes.outputs.console_files }}
+        run: pnpm --filter @solar/visual exec playwright test --config playwright.console.config.ts $FILES ${GREP:+--grep "$GREP"}
       - name: Resolve same-site preview and admin hosts in all browser engines
         if: needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
         run: |

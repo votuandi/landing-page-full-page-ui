@@ -50,10 +50,10 @@ quyền vận hành khỏi tài khoản của khách.
   - Kết nối DB bằng role `app_platform` (E5-S09) qua `forPlatform()`.
   - Docker dùng `Dockerfile --build-arg APP=console` (E10-S01); bật standalone + health DB/Redis và thêm `console` vào matrix `.github/workflows/images.yml` khi app được tạo.
 - **AC**:
-  - [ ] Đăng nhập console bằng email/mật khẩu của một `SiteUser` (seed dùng cùng email `owner@demo.vn`) → thất bại.
-  - [ ] Chưa nhập TOTP → không vào được trang nào ngoài màn hình 2FA.
-  - [ ] IP ngoài `CONSOLE_ALLOWED_IPS` → 403 (khi biến được đặt).
-  - [ ] Mọi Server Action/route của console gọi `requireSession` của realm `platform` (test liệt kê tự động).
+  - [x] Đăng nhập console bằng email/mật khẩu của một `SiteUser` (seed dùng cùng email `owner@demo.vn`) → thất bại. `tooling/visual/console.spec.ts` kiểm cả mật khẩu platform cùng email.
+  - [x] Chưa nhập TOTP → không vào được trang nào ngoài màn hình 2FA. `console.spec.ts` kiểm cả cookie đổi tên, `auth.test.ts` kiểm hạn phiên và chống phát lại.
+  - [x] IP ngoài `CONSOLE_ALLOWED_IPS` → 403 (khi biến được đặt). `proxy.test.ts` kiểm IPv4/IPv6, `console.spec.ts` kiểm HTTP 403.
+  - [x] Mọi Server Action/route của console gọi `requireSession` của realm `platform` (test liệt kê tự động). `apps/console/src/__tests__/guards.test.ts` quét các điểm vào ứng dụng. Riêng probe Docker `GET /api/health` chỉ chấp nhận Host loopback, không cần cookie, Host công khai nhận 403.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
 ### E15-S03 · Quản lý customer & site

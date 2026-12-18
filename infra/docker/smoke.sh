@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app=${1:?Usage: bash infra/docker/smoke.sh <web|admin> <image>}
+app=${1:?Usage: bash infra/docker/smoke.sh <web|admin|console> <image>}
 image=${2:?Image is required}
-case "$app" in web|admin) ;; *) echo 'App must be web or admin' >&2; exit 1 ;; esac
-: "${DATABASE_URL:?DATABASE_URL must use the isolated app_runtime role}"
+case "$app" in web|admin|console) ;; *) echo 'App must be web, admin or console' >&2; exit 1 ;; esac
+db_key=DATABASE_URL
+if [[ $app == console ]]; then
+  db_key=PLATFORM_DATABASE_URL
+  : "${CONSOLE_SESSION_SECRET:?CONSOLE_SESSION_SECRET is required}"
+  : "${PLATFORM_DOMAIN:?PLATFORM_DOMAIN is required}"
+fi
+db_url=${!db_key:?Missing database URL}
 : "${REDIS_URL:?REDIS_URL is required for the smoke test}"
 if [[ $app == admin ]]; then
   : "${ADMIN_SESSION_SECRET:?ADMIN_SESSION_SECRET is required}"
@@ -39,9 +45,11 @@ fi
 # Keep credentials out of process arguments and restrict the throwaway env file.
 umask 077
 write_env() {
-  printf 'DATABASE_URL=%s\nREDIS_URL=%s\nPORT=%s\nMULTI_TENANT=1\n' "$1" "$REDIS_URL" "$port" > "$temp/env"
+  printf '%s=%s\nREDIS_URL=%s\nPORT=%s\nMULTI_TENANT=1\n' "$db_key" "$1" "$REDIS_URL" "$port" > "$temp/env"
   if [[ $app == admin ]]; then
     printf 'ADMIN_SESSION_SECRET=%s\nPLATFORM_DOMAIN=%s\n' "$ADMIN_SESSION_SECRET" "$PLATFORM_DOMAIN" >> "$temp/env"
+  elif [[ $app == console ]]; then
+    printf 'CONSOLE_SESSION_SECRET=%s\nPLATFORM_DOMAIN=%s\n' "$CONSOLE_SESSION_SECRET" "$PLATFORM_DOMAIN" >> "$temp/env"
   fi
 }
 start_container() {
@@ -67,7 +75,7 @@ assert_health() {
 }
 
 start=$(date +%s%3N)
-start_container "$DATABASE_URL"
+start_container "$db_url"
 while [[ $(health_code) != 200 ]]; do
   [[ $(( $(date +%s%3N) - start )) -le 5000 ]] || fail 'startup > 5 seconds'
   sleep 0.1
@@ -91,6 +99,12 @@ if [[ $app == web ]]; then
   pass 'read-only tenant page + Next image'
 else
   host=${SMOKE_HOST:-demo-t15.admin.$PLATFORM_DOMAIN}
+  if [[ $app == console ]]; then
+    host=${SMOKE_HOST:-console.$PLATFORM_DOMAIN}
+    if docker exec "$container" node create-admin.mjs > "$temp/cli" 2>&1; then fail 'CLI accepted missing arguments'; fi
+    grep -q 'console:create-admin' "$temp/cli" || fail 'CLI entrypoint'
+    pass 'console CLI'
+  fi
   [[ $(curl --silent --max-time 15 -H "Host: $host" -o "$temp/page" -w '%{http_code}' "$base/dang-nhap") == 200 ]] || fail 'admin login page'
   pass 'read-only admin login page'
 fi
@@ -109,7 +123,9 @@ pass 'no EROFS / EACCES'
 docker rm -f "$container" >/dev/null
 container=''
 start=$(date +%s%3N)
-start_container 'postgresql://app_runtime:invalid@127.0.0.1:1/unavailable?connect_timeout=1'
+role=app_runtime
+if [[ $app == console ]]; then role=app_platform; fi
+start_container "postgresql://$role:invalid@127.0.0.1:1/unavailable?connect_timeout=1"
 while [[ $(health_code) != 503 ]]; do
   [[ $(( $(date +%s%3N) - start )) -le 5000 ]] || fail 'bad DB did not return 503 within 5 seconds'
   sleep 0.1
@@ -121,7 +137,7 @@ docker rm -f "$container" >/dev/null
 container=''
 write_env ''
 # Do not supply DATABASE_URL at all: prove startup validation, before any request.
-sed '/^DATABASE_URL=/d' "$temp/env" > "$temp/missing-env"
+sed "/^$db_key=/d" "$temp/env" > "$temp/missing-env"
 container=$(docker run "${args[@]}" --env-file "$temp/missing-env" "$image")
 start=$(date +%s)
 while [[ $(docker inspect --format '{{.State.Running}}' "$container") == true ]]; do
@@ -130,8 +146,9 @@ while [[ $(docker inspect --format '{{.State.Running}}' "$container") == true ]]
 done
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 1 ]] || fail 'missing DATABASE_URL exit code'
 docker logs "$container" > "$temp/missing.log" 2>&1
-grep -q 'DATABASE_URL' "$temp/missing.log" || fail 'missing DATABASE_URL diagnostic'
-if grep -Fq -- "$DATABASE_URL" "$temp/missing.log"; then fail 'startup log leaked DATABASE_URL'; fi
+grep -q "$db_key" "$temp/missing.log" || fail 'missing DATABASE_URL diagnostic'
+if grep -Fq -- "$db_url" "$temp/missing.log"; then fail 'startup log leaked DATABASE_URL'; fi
 if [[ $app == admin ]] && grep -Fq -- "$ADMIN_SESSION_SECRET" "$temp/missing.log"; then fail 'startup log leaked session secret'; fi
+if [[ $app == console ]] && grep -Fq -- "$CONSOLE_SESSION_SECRET" "$temp/missing.log"; then fail 'startup log leaked session secret'; fi
 pass 'missing DATABASE_URL exits 1 with name-only diagnostic'
 printf 'PASS  %s smoke\n' "$app"
