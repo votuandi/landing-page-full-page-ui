@@ -7,6 +7,7 @@ const setupTtl = 10 * 60_000;
 export function consoleAuth(store: SessionStore, secret: string, limiter: LoginLimiter, now = Date.now) {
   const secure = process.env.NODE_ENV === "production";
   const realm = createRealm({ name: "platform", store, secret, sessionTtl: ttl, idleTtl: 1800_000, secure, limiter, now });
+  const setupExpired = (session: Session) => session.expiresAt.getTime() - ttl + setupTtl <= now();
   const sid = realm.cookieOptions().name;
   const pendingName = sid.replace(/_sid$/, "_pending");
 
@@ -41,7 +42,7 @@ export function consoleAuth(store: SessionStore, secret: string, limiter: LoginL
     if (!pending && (!/\.[\w-]{43}$/.test(value) || !timingSafeEqual(Buffer.from(value.slice(-43)), Buffer.from(proof(token))))) return null;
     try {
       const session = await realm.requireSession(token);
-      if (!session.accountId || (pending && session.expiresAt.getTime() - ttl + setupTtl <= now())) return null;
+      if (!session.accountId || (pending && setupExpired(session))) return null;
       const account = await store.getAccount(session.accountId);
       return account?.status === "active" && !!account.totpSecret !== pending ? session : null;
     } catch (error) {
@@ -50,6 +51,7 @@ export function consoleAuth(store: SessionStore, secret: string, limiter: LoginL
     }
   }
   async function enroll(session: Session, code: string) {
+    if (setupExpired(session)) throw new UnauthenticatedError();
     const result = await realm.enableTotp(session, setupKey(session), code);
     return verified(result.cookie);
   }

@@ -76,10 +76,14 @@ export function platformStore(db: PlatformDb): SessionStore {
     realm: "platform",
     findAccount: id => id.kind === "email" ? account({ email: id.value }) : Promise.resolve(null),
     getAccount: id => account({ id }),
-    async updateAccount(id, data, _tenantId, expected) {
+    async updateAccount(id, data, _tenantId, expected, enrollment) {
       const { passwordHash, totpSecret, totpLastStep, totpBackupCodes, status } = data;
       if (data.role || data.mustChangePassword || data.tempPasswordExpiresAt) throw new Error("Unsupported platform account fields");
       if (status && !["active", "locked", "disabled"].includes(status)) throw new Error("Invalid platform status");
+      if (totpSecret != null) {
+        if (!enrollment || expected?.totpSecret !== null || totpLastStep == null || !totpBackupCodes) return false;
+        return await repo().admins.enroll(id, enrollment, { totpSecret, totpLastStep, totpBackupCodes }) === true;
+      }
       if (expected?.passwordHash === null) return false;
       return (await repo().platformAdmin.updateMany({ where: { id, ...expectedWhere(expected), passwordHash: expected?.passwordHash ?? undefined }, data: {
         passwordHash: passwordHash ?? undefined, totpSecret, totpLastStep, totpBackupCodes, status: status as "active" | "locked" | "disabled" | undefined,

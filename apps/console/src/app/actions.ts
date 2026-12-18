@@ -54,7 +54,9 @@ export async function createAdmin(form: FormData) {
   const password = field(form, "password"), email = field(form, "email");
   if (!checkPasswordPolicy(password, { identifiers: [email] }).ok) redirect("/super-admin?loi=mat-khau");
   try {
-    await getRuntime().repo.admins.create({ actorId: session.accountId!, email, name: field(form, "name"), passwordHash: await hashPassword(password) });
+    await getRuntime().repo.admins.create({
+      actorId: session.accountId!, sessionId: session.id, email, name: field(form, "name"), passwordHash: await hashPassword(password),
+    });
   } catch { redirect("/super-admin?loi=them"); }
   redirect("/super-admin?ok=them");
 }
@@ -64,7 +66,7 @@ export async function changeAdmin(form: FormData) {
   const operation = field(form, "operation");
   if (operation !== "lock" && operation !== "resetTotp") redirect("/super-admin?loi=cap-nhat");
   try {
-    await getRuntime().repo.admins[operation](session.accountId!, field(form, "id"));
+    await getRuntime().repo.admins[operation](session.accountId!, field(form, "id"), session.id);
   } catch { redirect("/super-admin?loi=cap-nhat"); }
   redirect("/super-admin?ok=" + operation);
 }

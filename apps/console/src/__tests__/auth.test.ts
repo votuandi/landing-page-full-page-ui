@@ -14,7 +14,11 @@ test("pending cookie cannot be promoted, expires and is revoked on enrollment", 
   const first = await auth.login(input);
   assert.ok(first?.pending);
   assert.equal(await auth.requireSession(first.cookie.value, false), null);
-  now += 11 * 60_000;
+  const beforeExpiry = await auth.requireSession(first.cookie.value, true);
+  assert.ok(beforeExpiry);
+  now += 10 * 60_000;
+  await assert.rejects(auth.enroll(beforeExpiry, totp(auth.setupKey(beforeExpiry), now)));
+  assert.equal((await store.getAccount("1"))?.totpSecret, null);
   assert.equal(await auth.requireSession(first.cookie.value, true), null);
   const a = await auth.login(input), b = await auth.login(input);
   assert.ok(a?.pending && b?.pending);

@@ -7,10 +7,10 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup") {
-  execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site") {
+  return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
-  });
+  }).toString().trim();
 }
 
 async function login(page: Page, user: string, pass: string, code = "") {
@@ -85,4 +85,64 @@ test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản l
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: info.outputPath("mobile.png"), fullPage: true });
   } finally { fixture("cleanup"); }
+});
+
+test("console: form mở sẵn không thể thêm admin khi phiên không còn đủ quyền", async ({ page, context, browser }) => {
+  fixture("create");
+  const other = await browser.newPage();
+  async function setup(tab: Page, account: string) {
+    await login(tab, account, password);
+    await expect(tab).toHaveURL(/\/2fa$/);
+  }
+  async function complete(tab: Page) {
+    const key = await tab.getByLabel("Khóa thiết lập").inputValue();
+    await tab.getByLabel("Mã xác thực").fill(totp(key));
+    await tab.getByRole("button", { name: "Xác nhận" }).click();
+    await expect(tab).toHaveURL(/:3002\/$/);
+    await tab.goto("/super-admin");
+  }
+  async function submit(tab: Page, account: string) {
+    await tab.getByLabel("Họ tên").fill("[DỮ LIỆU MẪU] Kiểm tra phiên");
+    await tab.getByLabel("Email").fill(account);
+    await tab.getByLabel("Mật khẩu").fill(password);
+    await tab.getByRole("button", { name: "Thêm super admin" }).click();
+  }
+  async function denied(tab: Page, reason: string) {
+    await test.step(reason, async () => {
+      await submit(tab, `blocked-${id}@example.test`);
+      await expect(tab).toHaveURL(reason === "pending" ? /\/2fa$/ : /\/dang-nhap$/);
+      fixture("assertDenied");
+    });
+  }
+  try {
+    await setup(page, email);
+    await complete(page);
+    const target = `target-${id}@example.test`;
+    await submit(page, target);
+    const row = page.getByRole("row").filter({ hasText: target });
+    await expect(row).toBeVisible();
+    const verified = await context.cookies();
+    await setup(other, target);
+    const site = { name: "site_sid", value: fixture("site"), url: page.url() };
+    for (const reason of ["missing", "site", "pending"]) {
+      // The form is rendered with a verified session. Change the cookie before submitting.
+      await context.clearCookies();
+      if (reason === "pending") await context.addCookies(await other.context().cookies());
+      if (reason === "site") await context.addCookies([site, { ...site, name: "platform_sid" }]);
+      await denied(page, reason);
+      await context.clearCookies();
+      await context.addCookies(verified);
+      await page.goto("/super-admin");
+    }
+    await complete(other);
+    await row.getByText("Đặt lại 2FA", { exact: true }).click();
+    await row.getByRole("button", { name: "Xác nhận" }).click();
+    await expect(page).toHaveURL(/ok=resetTotp$/);
+    await denied(other, "reset");
+    fixture("expire");
+    await denied(page, "expired");
+  } finally {
+    await other.close();
+    fixture("cleanup");
+  }
 });

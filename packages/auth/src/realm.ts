@@ -22,7 +22,7 @@ export interface SessionStore {
   readonly audience?: Audience;
   findAccount(loginId: LoginId, tenantId?: string): Promise<Account | null>;
   getAccount(id: string, tenantId?: string): Promise<Account | null>;
-  updateAccount(id: string, data: AccountPatch, tenantId?: string, expected?: AccountExpected): Promise<boolean>;
+  updateAccount(id: string, data: AccountPatch, tenantId?: string, expected?: AccountExpected, enrollment?: { sessionId: string; tokenHash: string; sessionTtl: number }): Promise<boolean>;
   createSession(input: Omit<StoredSession, "id">): Promise<StoredSession>;
   findSession(tokenHash: string, tenantId?: string): Promise<StoredSession | null>;
   updateSession(id: string, data: Partial<Pick<StoredSession, "tokenHash" | "lastSeenAt" | "ghostValid">>, tenantId?: string, expectedHash?: string): Promise<boolean>;
@@ -212,7 +212,8 @@ export function createRealm({ name, cookieName, secret, sessionTtl, idleTtl, sto
     const step = matchingTotpStep(secret, code, now());
     if (step === null) throw new ForbiddenError();
     const { codes, hashes } = generateBackupCodes();
-    if (!await store.updateAccount(account.id, { totpSecret: secret, totpLastStep: step, totpBackupCodes: hashes }, row.tenantId, { totpSecret: null })) throw new ForbiddenError();
+    if (!await store.updateAccount(account.id, { totpSecret: secret, totpLastStep: step, totpBackupCodes: hashes }, row.tenantId, { totpSecret: null },
+      name === "platform" ? { sessionId: row.id, tokenHash: row.tokenHash, sessionTtl } : undefined)) throw new ForbiddenError();
     await revokeAll(account.id, { tenantId: row.tenantId, except: row.id });
     return { codes, ...await rotateRow(row) };
   }
