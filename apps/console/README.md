@@ -27,3 +27,11 @@ Smoke cần các biến trên, gồm cả Redis. Runner chỉ có Node và ứng
 Chỉ cho phép reverse proxy tin cậy truy cập cổng 3000 của container. Phục vụ HTTPS tại `console.<PLATFORM_DOMAIN>`, giữ Host và buộc proxy ghi đè `X-Forwarded-For` bằng IP thực đã xác minh của máy khách. Console dùng địa chỉ cuối cùng trong header này. Nếu backend mở trực tiếp, máy khách có thể giả mạo IP.
 
 `CONSOLE_ALLOWED_IPS` tùy chọn nhận danh sách CIDR phân tách bằng dấu phẩy, ví dụ `192.0.2.0/24,2001:db8::/48`. Khi bật, IP thiếu hoặc nằm ngoài dải bị từ chối. Chỉ dùng nội bộ `GET /api/health` để kiểm tra DB và Redis. Chặn đường dẫn này ở reverse proxy công khai.
+
+## Tên miền riêng (E9-S01)
+
+Vào **Tên miền**, chọn site rồi bấm **Xem tên miền**. Nhập tên miền do khách đứng tên. Tên miền gốc và `www` dùng chung mã xác minh, tính một suất. Tên miền nền tảng được giữ lại và không tính vào hạn mức. Chỉ tên miền `active` mới đặt làm chính được.
+
+Đặt `DOMAIN_PROVIDER=caddy` và `VPS_IP` là IPv4 công khai của máy chủ trong cả console và admin. Nếu thiếu IP, giao diện hướng dẫn dùng ALIAS hoặc CNAME flattening. Chọn `DOMAIN_PROVIDER=cloudflare` để đề xuất `www` làm chính. Tích hợp API Cloudflare thuộc E9-S03.
+
+**Kiểm tra ngay** ghi yêu cầu vào `checkRequestedAt`. Job E9-S02 sẽ đọc yêu cầu, xác minh DNS và cập nhật trạng thái. Trong lúc chờ, giao diện tự tải lại trạng thái. Thêm tên miền và gửi yêu cầu kiểm tra đều không tự kích hoạt TLS.

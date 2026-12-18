@@ -3,10 +3,11 @@ import { logout } from "./actions";
 
 export const upcoming = ["Customer", "Site", "Tài khoản site", "Tính năng & quyền", "Cấu hình nền tảng", "Thống kê", "Nhật ký"];
 
-export function Shell({ email, admins = false, children }: { email: string; admins?: boolean; children: React.ReactNode }) {
+export function Shell({ email, admins = false, domains = false, children }: { email: string; admins?: boolean; domains?: boolean; children: React.ReactNode }) {
   return <AdminShell brand="Solar Console" nav={[{ items: [
-    { href: "/", label: "Tổng quan", current: !admins },
+    { href: "/", label: "Tổng quan", current: !admins && !domains },
     ...upcoming.map((label, index) => ({ href: "/#muc-" + index, label })),
+    { href: "/ten-mien", label: "Tên miền", current: domains },
     { href: "/super-admin", label: "Super admin", current: admins },
   ] }]} account={<form action={logout}>
     <p className="break-all text-sm text-fg-muted">{email}</p>

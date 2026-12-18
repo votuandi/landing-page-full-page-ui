@@ -50,3 +50,4 @@ export { createLandingPage, savePageSettings } from "./landingPages.ts";
 export type { CreateLandingPageInput, SavePageSettingsInput } from "./landingPages.ts";
 export { abTestSchema, parseAbTest, saveAbTest, recordAbView, runningAbTest, abTestStats } from "./abTests.ts";
 export type { AbTest, SaveAbTestInput } from "./abTests.ts";
+export { SiteDomainError, changeSiteDomain, listSiteDomains } from "./siteDomains.ts";

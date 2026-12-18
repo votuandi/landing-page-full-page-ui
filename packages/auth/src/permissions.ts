@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const PERMISSIONS = [
   "dashboard.view", "pages.view", "pages.edit", "pages.publish", "pages.structure", "content.edit",
-  "media.view", "media.manage", "leads.view", "leads.manage", "theme.manage", "domains.manage", "email.manage",
+  "media.view", "media.manage", "leads.view", "leads.manage", "theme.manage", "domains.view", "domains.manage", "email.manage",
   "billing.view", "users.view", "users.manage", "settings.manage", "audit.view", "clients.view", "clients.manage",
   "bookings.view", "bookings.manage", "account.password", "account.totp", "users.resetPassword",
   "users.transferOwner", "users.delete", "site.backup", "storefront.account", "storefront.cart", "storefront.booking",
@@ -17,7 +17,7 @@ export const PERMISSION_GROUPS = {
 export const PERMISSION_LABELS: Record<Permission, string> = {
   "dashboard.view": "Xem tổng quan", "pages.view": "Xem trang", "pages.edit": "Sửa trang", "pages.publish": "Xuất bản trang",
   "pages.structure": "Sắp xếp cấu trúc trang", "content.edit": "Sửa nội dung", "media.view": "Xem thư viện", "media.manage": "Quản lý thư viện",
-  "leads.view": "Xem yêu cầu tư vấn", "leads.manage": "Quản lý yêu cầu tư vấn", "theme.manage": "Quản lý giao diện", "domains.manage": "Quản lý tên miền",
+  "leads.view": "Xem yêu cầu tư vấn", "leads.manage": "Quản lý yêu cầu tư vấn", "theme.manage": "Quản lý giao diện", "domains.view": "Xem tên miền", "domains.manage": "Quản lý tên miền",
   "email.manage": "Quản lý email", "billing.view": "Xem thanh toán", "users.view": "Xem nhân viên", "users.manage": "Quản lý nhân viên",
   "settings.manage": "Quản lý cài đặt", "audit.view": "Xem nhật ký", "clients.view": "Xem khách hàng", "clients.manage": "Quản lý khách hàng",
   "bookings.view": "Xem lịch hẹn", "bookings.manage": "Quản lý lịch hẹn", "account.password": "Đổi mật khẩu", "account.totp": "Quản lý xác thực hai bước",

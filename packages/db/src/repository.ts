@@ -178,6 +178,11 @@ function platformRepository(db: PlatformDb) {
   const client = platformClient(db);
   return {
     domains: {
+      sites: (actorId: string) => client.$transaction(async tx => {
+        await tx.auditLog.create({ data: { actorType: "platform_admin", actorId, action: "domain.sites", entity: "Site" } });
+        const sites = await tx.site.findMany({ select: { id: true, name: true, tenantId: true, tenant: { select: { slug: true } } }, orderBy: { name: "asc" } });
+        return sites.map(({ id, name, tenantId, tenant }) => ({ siteId: id, name, tenantId, slug: tenant.slug }));
+      }),
       findByHostname: (hostname: string) => client.domain.findUnique({ where: { hostname } }),
       resolve: (hostname: string): Promise<HostRecord | null> => resolveTenantHost(db, hostname),
     },

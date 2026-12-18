@@ -83,7 +83,7 @@ export async function loadDashboard(session: Session, deps: DashboardDeps, now =
       const format = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
       return { bytes, limitGb, percent, label: `${format(usedGb)} / ${format(limitGb)} GB`, warning: bytes > limitGb * 1024 ** 3 || percent > 90 };
     }) : undefined,
-    session.permissions.has("domains.manage") ? deps.domain().then(({ primary, fallback }) => ({
+    session.permissions.has("domains.view") ? deps.domain().then(({ primary, fallback }) => ({
       hostname: primary?.hostname ?? fallback, label: primary ? domainLabel(primary.status) : "Tên miền nền tảng", warning: primary?.status === "error",
     })) : undefined,
     session.permissions.has("billing.view") ? deps.plan().then(subject => planLabel(subject, now)) : undefined,

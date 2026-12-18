@@ -367,6 +367,8 @@ model Domain {
   isPrimary         Boolean      @default(false)
   status            DomainStatus @default(pending)
   verificationToken String
+  lastCheckedAt     DateTime?
+  checkRequestedAt  DateTime?
   verifiedAt        DateTime?
   sslProvider       SslProvider  @default(caddy)
   cfHostnameId      String?

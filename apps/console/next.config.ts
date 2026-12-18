@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   output: "standalone",
-  transpilePackages: ["@solar/auth", "@solar/db", "@solar/core", "@solar/ui", "@solar/themes", "@solar/tokens", "@solar/env"],
+  transpilePackages: ["@solar/auth", "@solar/cms-ui", "@solar/db", "@solar/core", "@solar/ui", "@solar/themes", "@solar/tokens", "@solar/env"],
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "ioredis"],
   poweredByHeader: false,
   agentRules: false,

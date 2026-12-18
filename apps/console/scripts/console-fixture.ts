@@ -1,4 +1,4 @@
-import { createPlatformDb, forPlatform } from "@solar/db";
+import { createPlatformDb, forPlatform, forTenant } from "@solar/db";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRealm, memoryStore, hashPassword } from "@solar/auth";
@@ -23,6 +23,19 @@ async function main() {
         ip: "192.0.2.45", userAgent: "console-e2e" });
       assert.ok(result.ok);
       process.stdout.write(result.cookie.value);
+    } else if (action === "domains") {
+      const slug = "e9-" + id;
+      const name = "[DỮ LIỆU MẪU] Tên miền";
+      await db.tenant.create({ data: { id, slug, name, planId: "basic", status: "active" } });
+      const repo = forTenant(db, id);
+      const site = await repo.site.create({ name, themeId: "t15", profile: { name } });
+      await repo.domain.create({ siteId: site.id, hostname: slug + ".solar.localhost", status: "active", isPrimary: true, verificationToken: id });
+      process.stdout.write(site.id);
+    } else if (action === "activate") {
+      const repo = forTenant(db, id);
+      const row = await repo.domain.first({ where: { hostname: id + ".test" } });
+      assert.ok(row?.checkRequestedAt);
+      await repo.domain.update(row.id, { status: "active", lastCheckedAt: new Date() });
     } else if (action === "expire") {
       const expired = await platformSession.updateMany({
         where: { platformAdmin: { email } }, data: { expiresAt: new Date(0) },
@@ -35,6 +48,7 @@ async function main() {
         email, name: "[DỮ LIỆU MẪU] Điều hành", passwordHash: await hashPassword(process.env.FIXTURE_PASSWORD),
       } });
     } else if (action === "cleanup") {
+      await db.tenant.deleteMany({ where: { id, slug: "e9-" + id } });
       await platformAdmin.deleteMany({ where: { email: { in: [email, blocked, `target-${id}@example.test`] } } });
     }
   } finally { await db.$disconnect(); }

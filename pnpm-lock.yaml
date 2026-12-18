@@ -139,6 +139,9 @@ importers:
       '@solar/auth':
         specifier: workspace:*
         version: link:../../packages/auth
+      '@solar/cms-ui':
+        specifier: workspace:*
+        version: link:../../packages/cms-ui
       '@solar/core':
         specifier: workspace:*
         version: link:../../packages/core
