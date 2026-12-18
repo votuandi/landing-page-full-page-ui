@@ -84,6 +84,8 @@
   - Cập nhật danh sách flaky: test đã sửa chuyển khỏi bảng; thêm hướng dẫn chạy lại một test trên base (`VISUAL_WEB_ROOT`).
 - **AC**:
   - [ ] Job `baseline` của base xanh 5 lần chạy liên tiếp (`gh run rerun`), `visual.spec.ts:5` không cần nới ngưỡng.
-  - [ ] `tenant.spec.ts:175` và `preset-home.spec.ts:79` qua 10/10 lần với `--repeat-each=10` chạy song song (local hoặc CI).
-  - [ ] Bảng "Test flaky đã biết" không còn ba mục trên.
+  - [x] `tenant.spec.ts:175` và `preset-home.spec.ts:79` qua 10/10 lần với `--repeat-each=10` chạy song song (local hoặc CI).
+    Local trên `eca6413`, hai worker, không retry. Ca EN qua 10/10 (1,6 phút), đổi theme qua 10/10 (1,2 phút).
+  - [x] Bảng "Test flaky đã biết" không còn ba mục trên. Đã kiểm tra bảng và hướng dẫn `VISUAL_WEB_ROOT` trong `tooling/visual/README.md`.
+- **Ảnh local** trên `7910f83` giữ ngưỡng 0,005. Trang chủ qua 20/20 (bốn tổ hợp × năm lượt, ba worker, không retry), compare 64/64. Chờ xác nhận riêng trên base sau merge.
 - Phụ thuộc: — · Agent: Codex · Cỡ: S
