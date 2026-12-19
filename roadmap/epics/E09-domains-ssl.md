@@ -57,7 +57,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   - [ ] Tên miền đã gỡ (cert vẫn còn hạn) → 404 trong ≤ 60 s; gán lại cho tenant khác bắt buộc xác minh token mới.
 - Phụ thuộc: S01 · Agent: Codex (review Claude adversarial) · Cỡ: M
 
-### E9-S03 · Cloudflare for SaaS (Custom Hostnames)
+### E9-S03 · Cloudflare for SaaS (Custom Hostnames) ✅ · PR [#98](https://github.com/votuandi/landing-page-full-page-ui/pull/98) · hoãn AC2
 **Là** chủ dự án, **tôi muốn** lựa chọn dùng Cloudflare làm lớp SSL/CDN/WAF cho tên miền khách, **để** chạy trên AWS hoặc khi cần chống DDoS.
 - **Chi tiết**: `DOMAIN_PROVIDER=caddy|cloudflare`. Với Cloudflare: thêm tên miền → gọi API tạo Custom Hostname
   (DCV qua HTTP hoặc TXT), lưu `cfHostnameId`, đồng bộ trạng thái SSL bằng webhook/poll; khách CNAME tới
@@ -71,6 +71,8 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   - [ ] Thử thật với 1 tên miền `www` và 1 apex (DNS Cloudflare) trên staging: HTTPS hợp lệ.
   - [x] Gọi thẳng IP origin với Host của khách → bị từ chối. infra/cloudflare/smoke.sh trả 403 khi thiếu chứng chỉ client cho www và apex local.
   - [x] Cùng codebase chạy được cả hai provider (test với mock API). cloudflare.test.ts và env.test.ts kiểm Caddy mặc định, HTTP DCV và cấu hình worker.
+- **Đã merge** `9566bd7` theo yêu cầu chủ dự án. [Workspace 50478548106](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50478548106) và [Images 50478548148](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50478548148) qua trên `a2b1e88`.
+- **AC2 hoãn** vì chưa có tên miền staging. Trước khi triển khai Cloudflare, kiểm HTTPS thật cho cả www và apex, thời gian cấp và kiểm tra gọi thẳng origin theo `infra/cloudflare/README.md`. Chỉ tick sau khi có bằng chứng.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
 ### E9-S04 · Tên miền chính, www và chuyển hướng
