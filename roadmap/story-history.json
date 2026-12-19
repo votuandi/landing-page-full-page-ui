@@ -66,6 +66,12 @@
       "pr": 95,
       "mergedAt": "2026-12-18",
       "regression": false
+    },
+    {
+      "id": "E9-S01",
+      "pr": 96,
+      "mergedAt": "2026-12-19",
+      "regression": false
     }
   ]
 }
