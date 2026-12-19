@@ -14,6 +14,7 @@ const fixtures = [
   { id: "e8030000-0000-4000-8000-000000000001", slug: "admin-e8-media-denied", status: "active" as const, permissionPolicy: { deny: ["media.view"] } },
   { id: "e1100300-0000-4000-8000-000000000001", slug: "admin-e11-leads", status: "active" as const },
   { id: "e1100300-0000-4000-8000-000000000002", slug: "admin-e11-other", status: "active" as const },
+  { id: "e9010000-0000-4000-8000-000000000001", slug: "admin-e9", status: "active" as const },
 ];
 async function main() {
   const db = createPlatformDb({ pool: 2 });
@@ -133,6 +134,8 @@ async function main() {
         if (!await repo.leadIntegration.first()) await repo.leadIntegration.create({ kind: "telegram", name: "[DỮ LIỆU MẪU] Hộp thư", configEncrypted: "test", enabled: true });
         await enqueueInvalidate(repo, [`tenant:${id}`], [`admin-e11-leads.${platformDomain}`]);
       });
+    } else if (action === "domains-deny") {
+      await db.tenant.update({ where: { slug: "admin-e9" }, data: { permissionPolicy: { deny: ["domains.manage"] } } });
     } else if (action === "sender-domain") {
       const id = fixtures.find(f => f.slug === process.argv[3])!.id, status = process.argv[4], repo = forTenant(db, id);
       const row = await repo.sendingDomain.first();

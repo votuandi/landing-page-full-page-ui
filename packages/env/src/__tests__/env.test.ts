@@ -17,7 +17,7 @@ test("admin env hợp lệ", () => assert.equal(loadEnv(adminEnv, admin).PLATFOR
 test("E11-S02: env giữ cấu hình lead optional qua admin/web/worker/console và kiểm bot username", () => {
   const lead = { TELEGRAM_BOT_TOKEN: "test-token", TELEGRAM_BOT_USERNAME: "solar_demo_bot", RESEND_API_KEY: "test-resend", LEAD_EMAIL_FROM: "Solar <lead@x.vn>" };
   for (const [schema, base] of [[adminEnv, admin], [webEnv, {}], [workerEnv, { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar" }],
-    [consoleEnv, { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32) }]] as const) {
+    [consoleEnv, { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32), PLATFORM_DOMAIN: "solar.localhost" }]] as const) {
     const parsed = loadEnv(schema, { ...base, ...lead });
     for (const [key, value] of Object.entries(lead)) assert.equal(parsed[key as keyof typeof parsed], value);
     const empty = loadEnv(schema, { ...base, ...Object.fromEntries(Object.keys(lead).map(key => [key, ""])) });
@@ -46,7 +46,8 @@ test("web single-site và multi-tenant", () => {
   assert.ok(webEnv.safeParse({ MULTI_TENANT: "1", DATABASE_URL: admin.DATABASE_URL }).success);
 });
 test("console secret riêng", () => {
-  const env = { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32) };
+  assert.ok(!consoleEnv.safeParse({ PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32), PLATFORM_DOMAIN: "bad/domain" }).success);
+  const env = { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32), PLATFORM_DOMAIN: "solar.localhost" };
   assert.ok(consoleEnv.safeParse(env).success);
   assert.ok(!consoleEnv.safeParse({ ...env, CONSOLE_SESSION_SECRET: "short" }).success);
   assert.ok(!consoleEnv.safeParse({ ...env, ADMIN_SESSION_SECRET: env.CONSOLE_SESSION_SECRET }).success);
@@ -73,7 +74,7 @@ test("danh sách URL revalidate chỉ nhận HTTP(S)", () => {
   }
 });
 test("env.example khớp schema", () => {
-  for (const [app, schema] of [["web", webEnv], ["admin", adminEnv], ["worker", workerEnv]] as const) {
+  for (const [app, schema] of [["web", webEnv], ["admin", adminEnv], ["worker", workerEnv], ["console", consoleEnv]] as const) {
     const example = readFileSync(new URL(`../../../../apps/${app}/.env.example`, import.meta.url), "utf8");
     const keys = [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map(match => match[1]).sort();
     assert.deepEqual(keys, Object.keys(schema.shape).sort(), app);
@@ -96,7 +97,7 @@ test("mọi biến runtime app và dependency có trong schema và env.example",
     });
   }
   const missing: string[] = [];
-  for (const [app, schema] of [["web", webEnv], ["admin", adminEnv], ["worker", workerEnv]] as const) {
+  for (const [app, schema] of [["web", webEnv], ["admin", adminEnv], ["worker", workerEnv], ["console", consoleEnv]] as const) {
     const dirs = new Set<string>();
     function visit(dir: string) {
       if (dirs.has(dir)) return;
@@ -143,5 +144,16 @@ test("index không import node:crypto", () => {
   for (const file of ["index.ts", "keyFormat.ts"]) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(source, /node:|from ["']\.\/secrets/);
+  }
+});
+
+test("Cấu hình DNS cho admin và console", () => {
+  const both = { ...admin, PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32) };
+  for (const schema of [adminEnv, consoleEnv]) {
+    assert.equal(schema.parse(both).DOMAIN_PROVIDER, "caddy");
+    assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "" }).DOMAIN_PROVIDER, "caddy");
+    assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "cloudflare", VPS_IP: "192.0.2.1" }).VPS_IP, "192.0.2.1");
+    assert.equal(schema.safeParse({ ...both, DOMAIN_PROVIDER: "other" }).success, false);
+    assert.equal(schema.safeParse({ ...both, VPS_IP: "host.vn" }).success, false);
   }
 });

@@ -249,4 +249,18 @@ test("E14-S06: specs của e2e:sections khớp testMatch của playwright.sectio
   const config = readFileSync("tooling/visual/playwright.sections.config.ts", "utf8");
   const testMatch = [.../testMatch:\s*\[([^\]]*)\]/.exec(config)[1].matchAll(/"([^"]+)"/g)].map((m) => `tooling/visual/${m[1]}`);
   assert.deepEqual([...CHECKS["e2e:sections"].specs].sort(), testMatch.sort());
+  const spec = "tooling/visual/a11y.spec.ts";
+  const diff = `diff --git a/${spec} b/${spec}\n+const fixture = 1;`;
+  assert.deepEqual(scope([spec], diff)["e2e:sections"], { name: "e2e:sections", mode: "files", files: [spec] });
+});
+
+test("E15-S02: console kiểm tra truy cập trên ứng dụng riêng, không kéo ảnh website", () => {
+  const spec = "tooling/visual/console.spec.ts";
+  for (const file of ["apps/console/src/proxy.ts", "tooling/visual/playwright.console.config.ts", spec]) {
+    assert.deepEqual(affectedChecks([file]), ["e2e:console"]);
+  }
+  const diff = `diff --git a/${spec} b/${spec}
++const fixture = 1;`;
+  assert.deepEqual(scope([spec], diff)["e2e:console"], { name: "e2e:console", mode: "files", files: [spec] });
+  assert.ok(affectedChecks(["packages/auth/src/realm.ts"]).includes("e2e:console"));
 });

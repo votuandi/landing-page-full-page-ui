@@ -96,19 +96,54 @@ cuộn toàn trang rồi về đầu. CSS trong harness buộc section/footer đ
 `content-visibility`. Che marquee, iframe/video và các số đếm bằng selector hiện có; nhãn, bố cục và phần còn lại
 vẫn được so sánh. Popup tư vấn tự bật được đánh dấu đã hiện trong sessionStorage. Không đổi giao diện app.
 
+## Chạy lại một test trên base
+
+Từ gốc repo trong Bash, dùng ảnh chuẩn đã có của base và để trống cổng 3210. Harness
+Playwright chạy từ nhánh hiện tại, còn `VISUAL_WEB_ROOT` chọn bản web phục vụ ảnh.
+
+```bash
+bash scripts/local-ci.sh up
+source <(bash scripts/local-ci.sh env)
+base_root=$(mktemp -d)
+git worktree add --detach "$base_root" "$(git merge-base HEAD origin/mono-repo-multi-tenent)"
+(
+  cd "$base_root" &&
+  pnpm install --frozen-lockfile &&
+  pnpm --filter @solar/db generate &&
+  pnpm --filter web exec next build --webpack
+)
+VISUAL_WEB_ROOT="$base_root" pnpm --filter @solar/visual visual:test visual.spec.ts -g ' /$' --project=desktop-1440-dark --retries=0
+git worktree remove "$base_root"
+```
+
+Trang chủ chờ các tab dự án chuyển từ bố cục SSR sang bố cục tương tác trước khi cuộn.
+Khi chụp toàn trang, Chromium có thể tải lại ảnh trong `srcset` dù đã giải mã xong.
+Trace cho thấy ảnh minh họa gói hộ gia đình (`home-solar-tall.webp`, rộng 384 px)
+bị tải lại lúc chụp và để lại vùng trống. Harness giữ URL `currentSrc` mà trình duyệt
+đã chọn theo viewport, chờ font và giải mã ảnh trước khi chụp. Giữ ngưỡng 0,005.
+
+Config tenant không đọc `VISUAL_WEB_ROOT`. Chạy hai lệnh dưới đây từ cây mã cần kiểm sau
+`local-ci.sh up`. `TENANT_EN_REPEAT=1` chọn riêng test EN và dùng chung một lần tạo và dọn
+tenant để các worker không xóa dữ liệu của nhau. Mỗi lượt có cookie và giỏ riêng.
+Trong [trace CI trên base](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/39044030788),
+sau reload, các request `/_next/image` cho `solar-battery-hero.jpg`, `solar-inverter-hero.jpg`,
+`solar-panels-hero.jpg` và `shorts/nha-xuong-2.webp` chưa có phản hồi khi hết hạn.
+Test chờ `load`, nội dung EN và hộp thoại Quick view thay cho `networkidle`.
+
+```bash
+TENANT_EN_REPEAT=1 bash scripts/local-ci.sh e2e tenant -g 'home section, quick view' --repeat-each=10 --workers=2 --retries=0
+bash scripts/local-ci.sh e2e sections -g 'home and subpages share widgets' --repeat-each=10 --workers=2 --retries=0
+```
+
 ## Test flaky đã biết
 
-Test gắn tag `@quarantine` (hiện có `visual.spec.ts:5 › /`) bị bỏ qua ở PR thường (`--grep-invert @quarantine`) và chỉ chạy ở
-story regression (nhãn PR `regression`). Sửa gốc xong thì bỏ tag.
+PR thường bỏ qua test gắn tag `@quarantine` (`--grep-invert @quarantine`). Full regression vẫn chạy các test này.
 
 Chỉ ghi test đã có bằng chứng (log chạy trên base). Test lỗi ngoài danh sách → coi là hồi quy cho tới khi chạy lại trên
-base (`VISUAL_WEB_ROOT=<worktree base>`, chép `packages/db/generated` vào worktree) chứng minh ngược lại.
+base theo hướng dẫn trên chứng minh ngược lại.
 
 | Test | Hiện tượng | Bằng chứng | Ghi chú |
 |---|---|---|---|
-| `preset-home.spec.ts:79` (home and subpages share widgets, dark mode…) | Khi chạy song song, bấm nút theme trước khi hydrate xong → `data-theme` vẫn `light` | E7-S03: base lỗi cùng test (`.agent-runs/E7-S03/e2e-base2.log`), chạy riêng qua | Sửa ở E14-S08: chờ hydrate trước khi bấm |
-| `tenant.spec.ts:175` (home section, quick view, packages and actual cart keep EN prices…) — CI job `db` | `page.reload({ waitUntil: "networkidle" })` quá 30 s, lỗi cả lần retry | PR #45: qua ở `6437cd5`, `2e76bc0`; lỗi ở `1a11de7`, `125610e` dù code mà test chạy qua giống hệt (khác nhau chỉ trong `packages/cms-ui`, chỉ trang lab dùng). Workflow đã ghi "tenant e2e flakes". Base `059e743` đỏ y hệt (run 39044030788); PR #47 đỏ 2 lần chạy × retry | **Đã sửa ở PR #47 (E7-S04)**: reload chờ `load`, bấm "Quick view" lặp bằng `toPass` tới khi dialog mở (đã hydrate). Còn đỏ → mở lại mục này |
-| `visual.spec.ts:5 › /` — job `baseline` của base, kéo theo job `compare` của mọi PR phải dựng baseline ở merge-base | `toHaveScreenshot` không ổn định (≈174–232 nghìn pixel khác, 1%) | Base đỏ chính test này ở `410d78d`, `6c7b888` (Visual regression, job `baseline`); PR #50 (`3476f4a`): lần 1 đỏ ở desktop-1440-light (bước so sánh), chạy lại đỏ ở desktop-1440-dark ngay bước dựng baseline tại merge-base (code base, run 39134430864) | Giảm nhờ PR #51 (baseline có sẵn + retry), còn flaky ở base — sửa gốc E14-S08 (ổn định trang chủ: animation/ảnh chưa tải). Base `8377735`: run 39710282562 đỏ desktop-1440-dark, chạy lại xanh; PR #52 `compare` dùng `Baseline restored from run 39710282562`, `/` qua cả 4 viewport (run 39723584741). PR #56: `compare` đỏ desktop-1440-light (≈174 nghìn px, run 39938175290, chạy lại xanh) và desktop-1440-dark (≈1,25 triệu px, 4%, run 39940707893); commit kế tiếp xanh PR #69 (`8c032a3`, story regression nên chạy cả `@quarantine`): 3/3 lần `compare` đỏ desktop-1440-dark ngay bước "generate at merge-base" (code base; run 40206496156, job 121211406785 / 121562015867 / 121574379535). |
 | `tenant.spec.ts:509` (locale switch…) và `:552` (1440: 49th SKU…) — CI job `db` | `page.goto("/lien-he", { waitUntil: "networkidle" })` quá 30 s cả lần retry: tài liệu về trong 365 ms nhưng request `_next/image?url=/images/solar-installation-hero.jpg&w=750` không bao giờ trả (trace CI) | PR #69 (`8c032a3`): lỗi ở run 40206496068 job 121210353218, chạy lại cùng SHA qua 2/2 (job 121561999053, 121574375185); image optimizer không đi qua `cacheHandlers` | **Đã sửa gốc ở PR #72 (E11-S03): nâng Next 16.3.8 → 16.4.3.** Client ngắt kết nối giữa lúc tải ảnh làm `fetchInternalImage` không bao giờ xong, `ResponseCache` gộp mọi request cùng key vào đó nên ảnh treo tới khi restart server (cả production). Tái hiện: 6/108 lần trên 16.3.8, 0/108 trên 16.4.3 |
 | Job `admin` (CI, cả bộ, `timeout-minutes: 25`) | Lần 1 lỗi `admin.spec.ts:544` (collections: create project…, `apiRequestContext.get: aborted`); lần 2–3 bị hủy ở 25 phút: khởi động web server admin ~19 phút, Next dev báo `Manifest file is empty` | PR #69 (`8c032a3`): job 121210353193 / 121561998541 / 121574372880; local chạy riêng 5 test lỗi của cả bộ đều qua; PR #62 (regression trước) job này đã 20m48s. Admin không dùng code của PR | **Đã sửa ở PR #72 (E11-S03)**: timeout job `admin` 35 phút; gốc của lỗi `collections` khi chạy cả file là phụ thuộc giữa test — `media library` để lại dự án fixture "Dự án media", `collections` đòi danh sách rỗng (3/3 lượt CI PR #72 đỏ đúng chỗ đó); assert giờ chỉ kiểm hàng của chính test. Retry chạy lại `setup` (xóa/tạo tenant khi server đang chạy) làm các test sau đổ theo |
 | `admin.spec.ts:13` (lead inbox…), `:628` (content editor: typing…), `:947` (owner shell…), `:916` (invite and reset forms…) — CI job `admin` trên `next dev` | Lần đầu đỏ vì server đang biên dịch: lead hiện quá 5 s (`:13`), bấm "Tiếng Anh" trước hydrate (`:628`), kẹt "Compiling" sau đăng nhập (`:947`), không thấy "Đã đặt lại mật khẩu" trong 20 s (`:916`, lần thử lại đỏ vì fixture `invite` báo trùng) | PR #75: run 41181583246 (`43baff1`) `:13`, `:628` xanh ở retry; run 41178219128 (`d6fdf88`) `:628`, `:947` xanh ở retry, `:916` đỏ cả hai lần nhưng xanh ở `43baff1` và local `next dev` | PR không đụng các màn hình này. Phần lớn trùng lúc `next dev` báo `approaching the used memory threshold` rồi tự restart (ngưỡng 80% heap, mặc định heap bằng 50% RAM; PR #75 đặt heap 12 GB cho job `admin`, 6 GB làm restart tăng vì thấp hơn mặc định). `:916` chưa rõ nguyên nhân gốc; fixture `invite` chưa chạy lại được khi retry |

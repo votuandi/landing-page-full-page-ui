@@ -57,3 +57,9 @@ test("current matches root exactly and nested routes only at a path boundary", (
     assert.deepEqual(links(adminNav({ permissions, can, pathname })).filter(item => item.current).map(item => item.href), expected);
   }
 });
+
+test("owner denied domain management retains read-only access", () => {
+  const permissions = effectivePermissions({ role: "owner", audience: "admin", policy: { deny: ["domains.manage"] } });
+  assert.equal(permissions.has("domains.manage"), false);
+  assert.ok(links(adminNav({ permissions, can })).some(item => item.href === "/ten-mien"));
+});

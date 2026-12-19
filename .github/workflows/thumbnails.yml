@@ -6,6 +6,11 @@ on:
   push:
     branches: [mono-repo-multi-tenent]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      periodic:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,7 +45,7 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-          FULL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
+          FULL: ${{ inputs.periodic || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
         run: |
           if [ "$FULL" = true ] || [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo 'thumbnails=true' >> "$GITHUB_OUTPUT"

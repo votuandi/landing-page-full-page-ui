@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test";
 import { routes } from "./routes";
 
 for (const route of routes) {
-  // `/` chụp không ổn định (tooling/visual/README.md › Test flaky đã biết, sửa gốc E14-S08): PR bỏ qua, regression vẫn chạy.
-  test(route, { tag: route === "/" ? "@quarantine" : [] }, async ({ page, colorScheme }) => {
+  test(route, async ({ page, colorScheme }) => {
     const theme = colorScheme === "dark" ? "dark" : "light";
     await page.addInitScript((value) => {
       localStorage.setItem("t15-theme", value);
@@ -20,6 +19,9 @@ for (const route of routes) {
     const response = await page.goto(route, { waitUntil: "networkidle" });
     expect(response?.status(), `Route ${route} must exist with the baseline environment`).toBe(200);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+    // Featured projects render all panels during SSR. Wait for the interactive layout before scrolling.
+    if (route === "/") await page.locator('[data-section-type="projects"] [role="tabpanel"][hidden]').first().waitFor({ state: "attached" });
 
     // The site's content-visibility optimization otherwise leaves offscreen sections unpainted.
     // Harness only: preserve the app's colors, typography and layout.
@@ -38,7 +40,21 @@ for (const route of routes) {
     });
     await page.waitForLoadState("networkidle");
     await page.waitForFunction(() => Array.from(document.images).every((image) => image.complete));
-    await page.evaluate(() => Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => {}))));
+    if (route === "/") {
+      // Full-page capture can reselect responsive sources after decode. Routing disables the
+      // HTTP cache, so even the same URL may be fetched again and paint blank during capture.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        for (const image of document.images) {
+          if (!image.srcset || !image.currentSrc) continue;
+          image.src = image.currentSrc;
+          image.removeAttribute("srcset");
+        }
+        await Promise.all(Array.from(document.images, image => image.decode()));
+      });
+    } else {
+      await page.evaluate(() => Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => {}))));
+    }
     await page.mouse.move(-1, -1);
     expect(errors, "No browser runtime errors").toEqual([]);
 

@@ -1,0 +1,37 @@
+# Console vận hành nền tảng
+
+Ứng dụng chỉ dùng tài khoản PlatformAdmin. Đặt `PLATFORM_DATABASE_URL` trỏ tới PostgreSQL với role `app_platform`, `PLATFORM_DOMAIN` là tên miền gốc, chẳng hạn `solar.example.com`. Sinh `CONSOLE_SESSION_SECRET` riêng bằng `openssl rand -hex 32` và lưu trong kho bí mật. Không dùng lại khóa admin. Cấu hình `REDIS_URL` để các replica chia sẻ bộ đếm giới hạn đăng nhập.
+
+## Khởi tạo
+
+Sau khi migrate bằng role owner, tạo tài khoản đầu tiên trên cơ sở dữ liệu chưa có super admin. Mật khẩu lấy từ stdin. Trong Bash, thay email và tên trước khi chạy.
+
+```bash
+read -rs -p 'Mật khẩu mới: ' password
+printf '%s\n' "$password" | pnpm console:create-admin admin@example.com 'Quản trị nền tảng'
+unset password
+pnpm --filter console dev
+```
+
+Với `PLATFORM_DOMAIN=solar.localhost`, mở `http://console.solar.localhost:3002/dang-nhap`. Đăng nhập bằng mật khẩu, nhập khóa thiết lập vào ứng dụng TOTP và xác nhận mã sáu chữ số. Những lần sau phải nhập mã ngay tại màn hình đăng nhập. Dùng mục Super admin để thêm tài khoản, khóa hoặc buộc người khác thiết lập lại 2FA. Hai thao tác sau thu hồi các phiên của tài khoản đó.
+
+## Triển khai
+
+```bash
+docker build --build-arg APP=console -t solar-console:dev .
+bash infra/docker/smoke.sh console solar-console:dev
+```
+
+Smoke cần các biến trên, gồm cả Redis. Runner chỉ có Node và ứng dụng standalone. Khi khởi tạo trên container đang chạy, thay lệnh `pnpm console:create-admin` ở trên bằng `docker exec -i solar-console node create-admin.mjs`, với `solar-console` là tên container thực tế. Không truyền mật khẩu qua đối số hoặc ghi vào lịch sử shell.
+
+Chỉ cho phép reverse proxy tin cậy truy cập cổng 3000 của container. Phục vụ HTTPS tại `console.<PLATFORM_DOMAIN>`, giữ Host và buộc proxy ghi đè `X-Forwarded-For` bằng IP thực đã xác minh của máy khách. Console dùng địa chỉ cuối cùng trong header này. Nếu backend mở trực tiếp, máy khách có thể giả mạo IP.
+
+`CONSOLE_ALLOWED_IPS` tùy chọn nhận danh sách CIDR phân tách bằng dấu phẩy, ví dụ `192.0.2.0/24,2001:db8::/48`. Khi bật, IP thiếu hoặc nằm ngoài dải bị từ chối. Chỉ dùng nội bộ `GET /api/health` để kiểm tra DB và Redis. Chặn đường dẫn này ở reverse proxy công khai.
+
+## Tên miền riêng (E9-S01)
+
+Vào **Tên miền**, chọn site rồi bấm **Xem tên miền**. Nhập tên miền do khách đứng tên. Tên miền gốc và `www` dùng chung mã xác minh, tính một suất. Tên miền nền tảng được giữ lại và không tính vào hạn mức. Chỉ tên miền `active` mới đặt làm chính được.
+
+Đặt `DOMAIN_PROVIDER=caddy` và `VPS_IP` là IPv4 công khai của máy chủ trong cả console và admin. Nếu thiếu IP, giao diện hướng dẫn dùng ALIAS hoặc CNAME flattening. Chọn `DOMAIN_PROVIDER=cloudflare` để đề xuất `www` làm chính. Tích hợp API Cloudflare thuộc E9-S03.
+
+**Kiểm tra ngay** ghi yêu cầu vào `checkRequestedAt`. Job E9-S02 sẽ đọc yêu cầu, xác minh DNS và cập nhật trạng thái. Trong lúc chờ, giao diện tự tải lại trạng thái. Thêm tên miền và gửi yêu cầu kiểm tra đều không tự kích hoạt TLS.

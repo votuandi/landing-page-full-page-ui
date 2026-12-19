@@ -4,7 +4,10 @@ Schema Zod cho web/admin/worker/console. `loadEnv(schema)` chạy trước khi m
 cấu hình sai in tên biến + thông báo cố định rồi thoát 1, không in giá trị.
 Biến rỗng coi như thiếu. Web single-site không cần DB; multi-tenant cần role
 `app_runtime`. Admin dùng `app_runtime`; worker/console dùng `app_platform`
-qua `PLATFORM_DATABASE_URL`. Console có `CONSOLE_SESSION_SECRET` riêng (E15).
+qua `PLATFORM_DATABASE_URL`. Console cần `PLATFORM_DOMAIN` và `CONSOLE_SESSION_SECRET` riêng.
+Proxy console kiểm `CONSOLE_ALLOWED_IPS` khi được cấu hình. Xem [hướng dẫn](../../apps/console/README.md).
+Admin và console dùng chung `DOMAIN_PROVIDER` (`caddy` mặc định hoặc `cloudflare`) và `VPS_IP`
+(IPv4 tùy chọn). Nếu thiếu IP, hướng dẫn DNS hiển thị phương án ALIAS hoặc CNAME flattening.
 Next gọi trong instrumentation Node, bỏ qua build và edge.
 
 Các biến storage được kiểm khi có giá trị, đều tùy chọn để giữ startup single-site

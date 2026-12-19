@@ -23,7 +23,7 @@ E7-S02 cung cấp khung điều hướng và theme admin riêng. Nội dung các
 ## Tổng quan site (E7-S11)
 
 Trang `/` là server component, không cache dữ liệu phiên. Mỗi ô chỉ truy vấn và hiển thị khi có permission tương ứng:
-lead (`leads.view`), nội dung mẫu/bản nháp (`pages.view`), media (`media.view`), tên miền (`domains.manage`),
+lead (`leads.view`), nội dung mẫu/bản nháp (`pages.view`), media (`media.view`), tên miền (`domains.view`),
 gói (`billing.view`), 10 hoạt động gần nhất (`audit.view`). Link quản lý dùng cùng bộ lọc menu (permission + entitlement).
 Viewer không truy vấn số liệu lead. Thống kê lead dùng ngày Việt Nam; 7 ngày gồm hôm nay và 6 ngày trước,
 lead quá 24 giờ chỉ tính trạng thái `new`. Media bỏ tệp `failed`, quota áp dụng override còn hiệu lực.
@@ -231,3 +231,7 @@ Thêm miền → sao chép DNS → Kiểm tra; thao tác chỉ theo tenant của
 Khóa `RESEND_DOMAINS_API_KEY` (`full_access`) chỉ cấp admin; `RESEND_API_KEY` gửi thử dùng `sending_access` không giới hạn miền.
 DNS render từ server, thao tác cần JavaScript; xóa có xác nhận. Trạng thái pending/failed luôn dùng sender nền tảng.
 Xem [vận hành email](../../infra/mail/README.md) để cấu hình và kiểm thật. Tenant backup không mang theo domain gửi.
+
+## Tên miền riêng (E9-S01)
+
+Vào `/ten-mien` để xem tên miền nền tảng, tên miền riêng, trạng thái và hướng dẫn DNS. Chủ site và quản trị viên có `domains.view`. Thu hồi `domains.manage` vẫn cho phép xem nhưng chặn thêm tên miền và yêu cầu kiểm tra. Chỉ console được đổi tên miền chính. Cấu hình `DOMAIN_PROVIDER` và `VPS_IP` giống [console](../console/README.md). Tên miền do khách hàng đứng tên.

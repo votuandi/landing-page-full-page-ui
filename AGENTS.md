@@ -23,7 +23,12 @@ gom tất cả về **một codebase, nhiều theme, nhiều khách (tenant)**:
 ```
 apps/web        Next.js: render site công khai theo tên miền (proxy/middleware → tenant), ISR
 apps/admin      Next.js: CMS của site khách ở <slug>.admin.<platform> — tài khoản SiteUser theo tenant, section, media, lead, builder
-apps/console    Next.js: CMS nền tảng của super admin ở console.<platform> — tài khoản PlatformAdmin, customer, site, gói, ghost login
+apps/console    (E15-S02) Next.js: CMS nền tảng của super admin ở console.<platform> — tài khoản PlatformAdmin, customer, site, gói, ghost login
+apps/worker     Node: Outbox, gửi lead/email, invalidation và cron
+packages/cache   cache dùng chung và invalidation
+packages/cms-ui  form nội dung và trình sửa section CMS
+packages/config  cấu hình TypeScript/ESLint dùng chung
+packages/env     schema và kiểm biến môi trường
 packages/tokens   schema token + sinh CSS variables + Tailwind preset (không có màu mặc định của Tailwind)
 packages/themes   t01-minwy, t02 … t15: token set + font + motion của từng template
 packages/ui       primitive dùng chung (Button, Card, Dialog, Media, carousel, reveal) — chỉ đọc token
@@ -35,12 +40,15 @@ packages/storage  driver lưu media: local (SSD VPS) | s3 | r2
 packages/leads    adapter gửi lead (webhook, Google Sheets, Telegram) cấu hình theo tenant
 packages/plans    gói dịch vụ → entitlements (cờ tính năng + giới hạn), override theo tenant
 packages/auth     hai realm đăng nhập (site / platform): mật khẩu, phiên, TOTP, permission
-packages/platform cấu hình nền tảng (PlatformSetting) có zod schema + mặc định
-infra/            docker, caddy (on-demand TLS), aws
+packages/platform (E15-S06) cấu hình nền tảng (PlatformSetting) có zod schema + mặc định
+infra/            docker, mail; caddy (on-demand TLS) E10-S02, aws E10-S04
+docs-public/      hướng dẫn khách dùng CMS và runbook vận hành
 roadmap/          kế hoạch, epic, story — cập nhật trạng thái khi làm xong story
 ```
 
 ## 3. Lệnh
+
+Dựng môi trường mới: [Quickstart trong README](README.md#quickstart-linuxwsl-bash).
 
 Trước E1 (repo một app, yarn): `yarn dev` · `yarn typecheck` · `yarn lint` · `yarn test` · `yarn build`.
 Sau E1 (pnpm + Turborepo): `pnpm dev --filter web` · `pnpm turbo run typecheck lint test build`.
@@ -50,18 +58,26 @@ Chiến lược và cổng độ phủ: [TESTING.md](TESTING.md); `pnpm --filter
 (test DB thật) và `… e2e <tenant|preview|admin|production|sections|journey>` — bộ nào phải chạy lấy từ bảng
 `scripts/ci/checks-map.mjs` (`run.mjs verify` in ra; CI dùng cùng bảng để chọn job và test). Sandbox Codex không dùng được
 Docker, nên Claude chạy các bước này; Codex trong sandbox cũng không chạy `pnpm turbo`, `prisma generate`, dev server, Playwright.
-Vì vậy **spec e2e do Claude viết và chạy ngay** (retro E11-S03); `local-ci.sh e2e … -g` chạy production build (`E2E_SERVER=start`, nhanh và nhẹ), cả bộ chạy `next dev` như CI;
+Riêng workflow **Codex `$run-story`** ở §6 dùng quyền thực tế của phiên: worker Codex được viết/chạy e2e,
+DB/dev server/Playwright và checks cần thiết khi môi trường cho phép; bị chặn thì xin quyền đúng cơ chế hoặc báo blocker,
+không lách sandbox và không tự chuyển sang Claude. Giới hạn mặc định ở đoạn này áp dụng cho playbook Claude giao Codex.
+Trong playbook Claude, **spec e2e do Claude viết và chạy ngay** (retro E11-S03); `local-ci.sh e2e … -g` chạy production build (`E2E_SERVER=start`, nhanh và nhẹ), cả bộ chạy `next dev` như CI;
 riêng test admin mở iframe preview (khớp `DEV_GREP`) luôn chạy `next dev`.
 Ngoại lệ smoke: bộ `journey` chạy cả file trên mọi PR chạm `sections`, `core`, `leads`, `apps/web` (trừ lab/tài liệu/unit test); local mặc định production build, CI dùng `next dev`.
-**Phạm vi test** (23/10/2026): mỗi story chỉ test code mới của nó — unit/int package bị ảnh hưởng + test e2e mới/sửa
-(CI và local cùng phạm vi). **Regression toàn bộ** ở story thứ `regressionEvery` (8) kể từ lần regression
-gần nhất, đếm theo lịch sử hoàn thành `roadmap/story-history.json` (`story.mjs done` ghi khi story merge; `S.regression`): story đó chạy mọi bộ + build, PR gắn nhãn `regression`. Không theo epic, không nightly.
-**Visual regression / matrix** (25/10/2026) chỉ chạy khi đầu vào pixel đổi (`matrix`/`visual` trong `checks-map.mjs`) hoặc ở
-story regression. Thêm script mới, link workspace vào `package.json` hay đổi code không hiển thị không kéo bộ ảnh chụp; story
+**Phạm vi PR** gồm unit/int package bị ảnh hưởng, e2e mới/sửa và smoke bắt buộc theo checks-map.
+Chạy `pnpm audit --prod --audit-level high` trước bộ dài. `verify` kiểm lại audit trước Turbo.
+**Regression toàn bộ sau merge** chạy riêng theo `regressionEvery` (8). `S.regression.due` dự báo mốc,
+không mở rộng phạm vi PR. Sau merge, `story.mjs done` ghi lịch sử. Khi push lịch sử có mốc mới lên base,
+`regression.yml` chạy Workspace, Visual và Thumbnails. Xem [quy trình phát hành](TESTING.md#regression-sau-merge).
+Không tự gắn nhãn `regression` hoặc đẩy commit rỗng. Chỉ yêu cầu full trên PR khi người dùng chỉ định.
+**Visual regression / matrix** chạy khi đầu vào pixel đổi hoặc chạy full. Thêm script mới, link workspace vào `package.json` hay đổi code không hiển thị không kéo bộ ảnh chụp; story
 cần kiểm hình mà bảng không bật → sửa bảng (kèm test trong `checks-map.test.mjs`), không chạy tay.
 Trước test/e2e: `node scripts/agents/doctor.mjs`; lệnh dài qua `doctor.mjs run --idle <phút> -- <lệnh>` (dừng khi treo).
-Push thêm vào PR chỉ đổi `*.md` sau lần CI xanh → CI dùng lại kết quả đó (`scripts/ci/reuse-run.mjs`), không cần chờ;
-bằng chứng CI của AC ghi run id, tick AC ở commit `docs(roadmap): <ID> done` sau merge, không push commit tick lên PR.
+Sau 30 phút kể từ lúc bắt đầu story, báo thời gian đã dùng, bước chặn và dự kiến tiếp theo. Báo ngay khi lỗi hạ tầng lặp lại.
+Chỉ retry job hạ tầng một lần trên cùng SHA khi có bằng chứng. Lần hai cùng lỗi → `CI_BLOCKED`, lưu log và bàn giao.
+Tách lỗi đã tái hiện trên base thành việc riêng, giữ check đang đỏ và không tự bỏ qua điều kiện merge.
+Chỉ dùng lại CI cho Markdown khi `scripts/ci/reuse-run.mjs` xác nhận và ghi run nguồn.
+Với AC cần CI, ghi run id và tick AC ở commit `docs(roadmap): <ID> done` sau merge, không push commit tick lên PR.
 Chỉ báo "xong" khi typecheck + lint + test đều qua trên phần bị ảnh hưởng.
 
 ## 4. Quy tắc bắt buộc
@@ -113,7 +129,19 @@ section variant / theme theo skill `solar-section-variant` và `solar-theme-port
 
 ## 6. Phối hợp Claude Code ↔ Codex
 
-Mỗi story chạy bằng playbook **`/run-story <ID|next>`** trong Claude Code (skill `.claude/skills/run-story`):
+Trong Claude Code, mỗi story chạy bằng playbook **`/run-story <ID|next>`** (skill `.claude/skills/run-story`).
+
+**Workflow riêng cho Codex — `$run-story <ID|next>`**, tại `.agents/skills/run-story/SKILL.md`:
+Codex chính điều phối subagent/worker riêng cho **plan → implement (cả design pass/e2e nếu có) → test → tạo PR → reviewer mới độc lập**.
+Planner hỏi sâu người dùng ("grill me") khi thiếu quyết định chặn; đủ thông tin thì tiếp tục, không bắt buộc duyệt plan trừ `--confirm`.
+Review chặn merge → implementer sửa, tester kiểm lại, reviewer độc lập review SHA cuối, lặp tới khi đủ điều kiện merge;
+giữ chặn an toàn 5 vòng/không tiến triển, không agent nào tự merge.
+Đây là ngoại lệ được người dùng yêu cầu cho phân vai Claude/Codex bên dưới và skill `solar-story-plan`/`solar-story-exec`:
+không cần Claude duyệt plan, quản lý Git, design pass, viết/chạy e2e hoặc review; Codex chính làm Git/PR theo quyền thực tế,
+worker không đổi branch/commit/push. Reviewer không từng tham gia plan/implement/test và dùng context mới.
+Giữ mọi quy tắc chất lượng/test/tenant/token/schema/entitlement; chỉ thay phân vai và giới hạn môi trường lịch sử bằng quyền thực tế.
+Không sửa `routing.json`; lưu effective roles theo phiên và sửa attribution trong body PR sinh từ helper cho đúng người làm.
+Các bước 1–5 dưới đây và routing mặc định tiếp tục áp dụng cho **playbook Claude**.
 
 1. **Plan** → `roadmap/plans/<ID>.md`, theo `"planPolicy"` trong `scripts/agents/routing.json`. Hiện tại `claude`:
    Claude tự khảo sát và viết plan cho mọi story; Codex chỉ implement và không viết plan/brief. Lựa chọn khác `budget`:
@@ -172,7 +200,7 @@ Tiến độ: `/get-progress [ID|Ex]` (`… progress`) báo % story/epic + ướ
 ## 7. Định nghĩa hoàn thành (DoD) cho mọi story
 
 1. Mọi AC của story đạt, có bằng chứng (test, ảnh chụp, log).
-2. `typecheck`, `lint`, `test` qua (`build` ở story regression, xem §3); không còn vi phạm luật token (`pnpm lint:tokens` sau E2).
+2. `typecheck`, `lint`, `test` qua (CI build package đổi trên PR và build toàn bộ ở regression, xem §3); không còn vi phạm luật token (`pnpm lint:tokens` sau E2).
 3. Có test cho logic mới (unit với `node:test`/vitest; e2e Playwright cho luồng người dùng).
 4. Đã được review theo `reviewPolicy` (§6), mọi finding P0/P1 đã xử lý.
 5. Tài liệu (README package, roadmap) cập nhật nếu hành vi thay đổi.

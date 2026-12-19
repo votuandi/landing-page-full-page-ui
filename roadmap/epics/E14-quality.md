@@ -64,13 +64,15 @@
 - **AC**: [x] 0 vi phạm axe mức serious/critical trên 15 preset. (`tooling/visual/a11y.spec.ts` 62/62 PASS local: 15 preset × 390/1440 × light/dark + bàn phím carousel + tên nút hotline)
 - Agent: Codex · Cỡ: M
 
-### E14-S07 · Tài liệu & bàn giao
+### E14-S07 · Tài liệu & bàn giao ✅ [PR #92](https://github.com/votuandi/landing-page-full-page-ui/pull/92)
+- Ngoại lệ CI do người dùng cho phép khi merge. [Workspace 50073689527](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50073689527) bị hủy ở admin (1/2) hai lần. Local đủ 68 ca theo nhóm. Mốc regression chỉ ghi nhận lượt chạy, chưa đạt toàn bộ.
 - **Chi tiết**: README từng package; `docs-public/` (không bị `.gitignore` như `/docs`) cho hướng dẫn khách dùng CMS; runbook vận hành
   (deploy, rollback, khôi phục, xử lý tên miền lỗi); cập nhật `AGENTS.md` khi quy ước đổi.
-- **AC**: [ ] Một dev mới (hoặc agent mới) dựng môi trường dev và hoàn thành một story nhỏ chỉ dựa vào tài liệu.
+- **AC**: [x] Một dev mới (hoặc agent mới) dựng môi trường dev và hoàn thành một story nhỏ chỉ dựa vào tài liệu.
+  - Bằng chứng local tại `901fe1b` trên worktree mới, web và CMS trả 200, đăng nhập chuyển hướng 303 về dashboard 200, worker chạy 32 giây. Agent sửa README của core và qua 41 test. Lượt kiểm lại hướng dẫn đã sửa xác nhận cài đặt, nạp secret worker và bài tập tài liệu qua 12/12 test.
 - Agent: Claude · Cỡ: S
 
-### E14-S08 · Ổn định e2e: ảnh chụp trang chủ trên base và test flaky đã biết
+### E14-S08 · Ổn định e2e: ảnh chụp trang chủ trên base và test flaky đã biết ✅ [PR #94](https://github.com/votuandi/landing-page-full-page-ui/pull/94)
 **Là** người duy trì, **tôi muốn** CI e2e không đỏ ngẫu nhiên, **để** job đỏ luôn là lỗi thật và PR không phải điều tra lại.
 - **Chi tiết** (bằng chứng trong `tooling/visual/README.md` › "Test flaky đã biết", retro E7-S03 / ADR D22):
   - `visual.spec.ts:5 › /`: job `baseline` của base đỏ (`410d78d`, `6c7b888`, ≈174–232 nghìn pixel khác) nên job
@@ -81,7 +83,10 @@
   - `preset-home.spec.ts:79`: chờ hydrate xong trước khi bấm nút theme.
   - Cập nhật danh sách flaky: test đã sửa chuyển khỏi bảng; thêm hướng dẫn chạy lại một test trên base (`VISUAL_WEB_ROOT`).
 - **AC**:
-  - [ ] Job `baseline` của base xanh 5 lần chạy liên tiếp (`gh run rerun`), `visual.spec.ts:5` không cần nới ngưỡng.
-  - [ ] `tenant.spec.ts:175` và `preset-home.spec.ts:79` qua 10/10 lần với `--repeat-each=10` chạy song song (local hoặc CI).
-  - [ ] Bảng "Test flaky đã biết" không còn ba mục trên.
+  - [x] Job `baseline` của base xanh 5 lần chạy liên tiếp (`gh run rerun`), `visual.spec.ts:5` không cần nới ngưỡng.
+    [Run 50215670428](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50215670428) trên `f4a4cb8`, lượt 1–5 đều qua 64/64, gồm cả bốn ảnh trang chủ mỗi lượt.
+  - [x] `tenant.spec.ts:175` và `preset-home.spec.ts:79` qua 10/10 lần với `--repeat-each=10` chạy song song (local hoặc CI).
+    Local trên `eca6413`, hai worker, không retry. Ca EN qua 10/10 (1,6 phút), đổi theme qua 10/10 (1,2 phút).
+  - [x] Bảng "Test flaky đã biết" không còn ba mục trên. Đã kiểm tra bảng và hướng dẫn `VISUAL_WEB_ROOT` trong `tooling/visual/README.md`.
+- **Ảnh local** trên `7910f83` giữ ngưỡng 0,005. Trang chủ qua 20/20 (bốn tổ hợp × năm lượt, ba worker, không retry), compare 64/64.
 - Phụ thuộc: — · Agent: Codex · Cỡ: S

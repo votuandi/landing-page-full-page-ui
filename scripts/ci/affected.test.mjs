@@ -63,3 +63,36 @@ test("không còn workflow trigger theo branch template cũ", () => {
     assert.doesNotMatch(readFileSync(join(workflows, file), "utf8"), /template-\d+|\bminwy\b|yarn/, file);
   }
 });
+
+test("workspace.yml: admin chia theo test khi chạy toàn bộ, PR thường giữ nguyên bộ lọc", () => {
+  const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
+  const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
+  assert.match(admin, /fail-fast: false/);
+  assert.ok(admin.includes(`needs.changes.outputs.full == 'true' && '["1/4","2/4","3/4","4/4"]' || '[""]'`));
+  assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
+  assert.ok(admin.includes('--project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
+  assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));
+});
+
+test("regression sau merge gọi đủ workflow tại cùng commit và chạy cả compare", () => {
+  const job = readFileSync(join(workflows, "regression.yml"), "utf8");
+  assert.match(job, /roadmap\/story-history.json/);
+  for (const file of ["workspace", "visual", "thumbnails"]) {
+    assert.ok(job.includes(`uses: ./.github/workflows/${file}.yml`));
+    const workflow = readFileSync(join(workflows, file + ".yml"), "utf8");
+    assert.match(workflow, /workflow_call:/);
+    assert.match(workflow, /FULL: .*inputs.periodic/);
+    if (file === "visual") assert.match(workflow, /compare:\s+needs: changes\s+if: .*inputs.periodic/);
+  }
+});
+
+test("chỉ chạy khi có mốc mới, kể cả push nhiều story", async () => {
+  const { newRegression } = await import("./regression.mjs");
+  const old = [{ id: "A", regression: true }];
+  const normal = { id: "B", regression: false };
+  assert.equal(newRegression(old, [...old, normal]), false);
+  assert.equal(newRegression(old, old), false);
+  assert.equal(newRegression(old, [...old, { id: "C", regression: true }, normal]), true);
+  assert.equal(newRegression([], old), true);
+  assert.throws(() => newRegression(old, []));
+});

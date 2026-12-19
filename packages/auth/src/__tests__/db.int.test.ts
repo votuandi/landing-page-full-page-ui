@@ -1,3 +1,4 @@
+import { ForbiddenError } from "../permissions.ts";
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
@@ -121,7 +122,10 @@ describe("durable realm isolation under Postgres RLS", { skip: !process.env.DATA
     ] as const) {
       let time = 1_900_000_000_000;
       const totpSecret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-      await store.updateAccount(accountId, { totpSecret, totpLastStep: null }, tenantId);
+      // The platform enrollment API now requires a real pending session. Seed this replay fixture directly.
+      if (name === "platform") {
+        await forPlatform(ops).platformAdmin.update({ where: { id: accountId }, data: { totpSecret, totpLastStep: null } });
+      } else await store.updateAccount(accountId, { totpSecret, totpLastStep: null }, tenantId);
       const realm = createRealm({ name, store, secret, sessionTtl: 3600_000, idleTtl: 900_000, now: () => time });
       const get = store.getAccount;
       let reads = 0, release!: () => void;
@@ -152,4 +156,35 @@ describe("durable realm isolation under Postgres RLS", { skip: !process.env.DATA
       }
     }
   });
+});
+
+test("reset after checking the enrollment cookie cannot resurrect a platform TOTP", {
+  skip: !process.env.PLATFORM_DATABASE_URL && "requires Postgres",
+}, async t => {
+  const db = createPlatformDb({ pool: 2 });
+  const { admins, platformAdmin, platformSession } = forPlatform(db);
+  const email = randomUUID() + "@demo.vn", password = randomUUID();
+  const data = { email, name: "[DỮ LIỆU MẪU]", passwordHash: await hashPassword(password) };
+  t.after(async () => {
+    try { await platformAdmin.deleteMany({ where: { email: { in: [email, "a" + email] } } }); }
+    finally { await db.$disconnect(); }
+  });
+  const actor = await platformAdmin.create({ data: { ...data, email: "a" + email, totpSecret: "seed" } });
+  const target = await platformAdmin.create({ data });
+  const session = await platformSession.create({ data: {
+    platformAdminId: actor.id, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 60_000),
+  } });
+  const store = platformStore(db);
+  const realm = createRealm({ name: "platform", secret: randomUUID(), sessionTtl: 3600_000, idleTtl: 1800_000,
+    store: { ...store, async updateAccount(...args) {
+      await admins.resetTotp(actor.id, target.id, session.id);
+      return store.updateAccount(...args);
+    } },
+  });
+  const login = await realm.login({ identifier: email, password, ip: "127.0.0.1", userAgent: "node:test" });
+  assert.ok(login.ok);
+  const { secret } = await realm.beginTotp(login.session);
+  await assert.rejects(realm.enableTotp(login.session, secret, totp(secret)), ForbiddenError);
+  assert.equal(await platformSession.count({ where: { platformAdminId: target.id } }), 0);
+  assert.equal((await store.getAccount(target.id))?.totpSecret, null);
 });

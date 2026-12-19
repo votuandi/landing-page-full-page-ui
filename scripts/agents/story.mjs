@@ -129,9 +129,9 @@ function describe(story, stories) {
   const branchType = routing.branchType[story.epic] ?? "feat";
   const pnpm = existsSync(join(root, "pnpm-workspace.yaml"));
   const deps = depStatus(story, stories);
-  // Story đến lượt regression chạy full + build; story khác chỉ package đổi so với base và package phụ thuộc chúng.
+  // Nhịp regression chỉ quyết định lượt CI sau merge. PR luôn kiểm theo diff.
   const regression = regressionState();
-  const build = (routing.buildPolicy ?? "always") === "always" || regression.due;
+  const build = (routing.buildPolicy ?? "always") === "always";
   return {
     ...story,
     kind,
@@ -159,7 +159,7 @@ function describe(story, stories) {
     runDir: `.agent-runs/${story.id}`,
     regression,
     checks: pnpm
-      ? [regression.due ? `pnpm turbo run typecheck lint test${build ? " build" : ""}` : `pnpm turbo run typecheck lint test${build ? " build" : ""} --filter=...[${routing.base}]`]
+      ? ["pnpm audit --prod --audit-level high", `pnpm turbo run typecheck lint test${build ? " build" : ""} --filter=...[${routing.base}]`]
       : ["yarn typecheck", "yarn lint", "yarn test", ...(build ? ["yarn build"] : [])],
     depStatus: deps,
     ready: deps.every((d) => d.done),
@@ -168,8 +168,8 @@ function describe(story, stories) {
 
 /**
  * Regression toàn bộ theo nhịp (quyết định 23/10/2026, nhịp 8 từ 06/11/2026): roadmap/story-history.json ghi story đã xong
- * theo thứ tự (`story.mjs done` ở bước kết thúc). Story thứ `regressionEvery` kể từ dòng `regression: true` gần nhất chạy
- * full. Không gán sẵn story nào; không theo epic vì epic không xong tuần tự.
+ * theo thứ tự (`story.mjs done` ở bước kết thúc). Story thứ `regressionEvery` kể từ dòng `regression: true` gần nhất kích hoạt
+ * Full regression khi đẩy lịch sử lên base. Không gán sẵn story nào; không theo epic vì epic không xong tuần tự.
  */
 const historyFile = join(root, "roadmap", "story-history.json");
 function readHistory() {

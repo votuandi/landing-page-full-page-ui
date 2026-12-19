@@ -8,7 +8,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 
 ---
 
-### E9-S01 · Gắn tên miền thật & hướng dẫn trỏ DNS (console)
+### E9-S01 · Gắn tên miền thật & hướng dẫn trỏ DNS (console) ✅ · PR [#96](https://github.com/votuandi/landing-page-full-page-ui/pull/96)
 **Là** super admin, **tôi muốn** gắn tên miền khách đã mua (vd. `nang-luong-solar.net`) vào site đang chạy ở
 `nang-luong-solar.<platform>`, **để** tên miền thật thành địa chỉ chính và subdomain nền tảng chuyển hướng về đó.
 - **Chi tiết**:
@@ -24,9 +24,10 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
     admin tắt được, E15-S05), dùng chung thành phần `packages/cms-ui`.
   - Nhắc: tên miền đứng tên công ty khách, nền tảng không giữ tên miền.
 - **AC**:
-  - [ ] Không thêm được tên miền đã thuộc tenant khác.
-  - [ ] Giới hạn số tên miền theo gói (E6): apex + `www` tính là 1; subdomain nền tảng không tính.
-  - [ ] Nút "Đặt làm tên miền chính" bị khóa khi tên miền chưa `active`.
+  - [x] Không thêm được tên miền đã thuộc tenant khác. Postgres `siteDomains.int.test.ts` từ chối www của tenant khác, rollback cả cặp.
+  - [x] Giới hạn số tên miền theo gói (E6): apex + `www` tính là 1; subdomain nền tảng không tính. `siteDomains.int.test.ts` kiểm hạn mức 0, 1, 3 và hai lệnh tranh suất cuối.
+  - [x] Nút "Đặt làm tên miền chính" bị khóa khi tên miền chưa `active`. `console.spec.ts` kiểm nút trước và sau khi fixture chuyển active. DB int từ chối cả pending và verified.
+- **Kiểm chứng** trên `1a6d537` trước khi merge thành `c9b675d`. [Workspace 50324425210](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50324425210) qua các job verify, audit, storage, db, admin và journey. [Images 50324425300](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50324425300) build thành công web, admin và console.
 - Phụ thuộc: E15-S02 · Agent: Claude · Cỡ: M
 
 ### E9-S02 · Xác minh DNS & endpoint `ask` cho Caddy

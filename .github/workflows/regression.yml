@@ -1,0 +1,51 @@
+name: Full regression
+on:
+  push:
+    branches: [mono-repo-multi-tenent]
+    paths: [roadmap/story-history.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  cadence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/ci/regression.mjs
+          fi
+
+  workspace:
+    needs: cadence
+    if: needs.cadence.outputs.due == 'true'
+    uses: ./.github/workflows/workspace.yml
+    with:
+      periodic: true
+
+  visual:
+    needs: cadence
+    if: needs.cadence.outputs.due == 'true'
+    uses: ./.github/workflows/visual.yml
+    with:
+      periodic: true
+
+  thumbnails:
+    needs: cadence
+    if: needs.cadence.outputs.due == 'true'
+    uses: ./.github/workflows/thumbnails.yml
+    with:
+      periodic: true

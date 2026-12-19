@@ -1,3 +1,4 @@
+import { platformAdmins } from "./platformAdmins.ts";
 import { collectRefs, collectionSchemas, migrateSectionData, sectionRegistry } from "@solar/sections";
 import type { Prisma } from "../generated/client.ts";
 import { platformClient, resolveTenantHost, resolveTenantSlug, isPlatformDb, type Db, type PlatformDb } from "./client.ts";
@@ -177,9 +178,15 @@ function platformRepository(db: PlatformDb) {
   const client = platformClient(db);
   return {
     domains: {
+      sites: (actorId: string) => client.$transaction(async tx => {
+        await tx.auditLog.create({ data: { actorType: "platform_admin", actorId, action: "domain.sites", entity: "Site" } });
+        const sites = await tx.site.findMany({ select: { id: true, name: true, tenantId: true, tenant: { select: { slug: true } } }, orderBy: { name: "asc" } });
+        return sites.map(({ id, name, tenantId, tenant }) => ({ siteId: id, name, tenantId, slug: tenant.slug }));
+      }),
       findByHostname: (hostname: string) => client.domain.findUnique({ where: { hostname } }),
       resolve: (hostname: string): Promise<HostRecord | null> => resolveTenantHost(db, hostname),
     },
+    admins: platformAdmins(db),
     customer: client.customer, platformAdmin: client.platformAdmin, platformSession: client.platformSession,
     ghostGrant: client.ghostGrant, platformSetting: client.platformSetting,
     outbox: outboxRepository(db),

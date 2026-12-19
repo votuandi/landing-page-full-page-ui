@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [mono-repo-multi-tenent]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      periodic:
+        type: boolean
+        default: false
 
 jobs:
   audit:
@@ -27,16 +32,20 @@ jobs:
   # bị ảnh hưởng + test e2e mới/sửa của story; story regression (nhãn `regression`) hoặc chạy tay → toàn bộ.
   # Push lên base không chạy lại db/admin: PR đã kiểm trên đúng code đó.
   changes:
-    if: github.event_name != 'push'
+    if: inputs.periodic || github.event_name != 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     outputs:
+      full: ${{ steps.map.outputs.full }}
       reuse: ${{ steps.reuse.outputs.reuse }}
       db: ${{ steps.map.outputs.db }}
       storage: ${{ steps.map.outputs.storage }}
       admin: ${{ steps.map.outputs.admin }}
+      console_e2e: ${{ steps.map.outputs.console_e2e }}
+      console_grep: ${{ steps.map.outputs.console_grep }}
+      console_files: ${{ steps.map.outputs.console_files }}
       admin_e2e: ${{ steps.map.outputs.admin_e2e }}
       admin_grep: ${{ steps.map.outputs.admin_grep }}
       admin_files: ${{ steps.map.outputs.admin_files }}
@@ -77,8 +86,9 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
-          FULL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
+          FULL: ${{ inputs.periodic || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'regression') }}
         run: |
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
           args=(); [ "$FULL" = true ] && args=(--full)
           node scripts/ci/checks-map.mjs "$BASE" --github-output "${args[@]}"
   storage:
@@ -118,7 +128,7 @@ jobs:
         run: docker logs solar-storage-minio
   db:
     needs: changes
-    if: needs.changes.outputs.db == 'true' || needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
+    if: needs.changes.outputs.console_e2e == 'true' || needs.changes.outputs.db == 'true' || needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 35
     services:
@@ -185,6 +195,13 @@ jobs:
         run: pnpm --filter @solar/db test:coverage
       - if: needs.changes.outputs.db == 'true'
         run: pnpm --filter web test:tenant
+      - if: needs.changes.outputs.console_e2e == 'true'
+        run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
+      - if: needs.changes.outputs.console_e2e == 'true'
+        env:
+          GREP: ${{ needs.changes.outputs.console_grep }}
+          FILES: ${{ needs.changes.outputs.console_files }}
+        run: pnpm --filter @solar/visual exec playwright test --config playwright.console.config.ts $FILES ${GREP:+--grep "$GREP"}
       - name: Resolve same-site preview and admin hosts in all browser engines
         if: needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
         run: |
@@ -240,6 +257,10 @@ jobs:
     if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '["1/4","2/4","3/4","4/4"]' || '[""]') }}
     services:
       redis:
         image: redis:7-alpine
@@ -287,15 +308,24 @@ jobs:
         run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
       - if: needs.changes.outputs.admin_e2e == 'true'
         env:
+          SHARD: ${{ matrix.shard }}
           GREP: ${{ needs.changes.outputs.admin_grep }}
           FILES: ${{ needs.changes.outputs.admin_files }}
           # next dev restarts at 80% of its heap (default 50% of RAM, 8 GB here) and drops in-flight requests.
           NODE_OPTIONS: --max-old-space-size=12288
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.admin.config.ts --project=chromium $FILES ${GREP:+--grep "$GREP"}
+        run: |
+          # Report pressure even if the runner disappears before artifact upload. Never print arguments or env.
+          while sleep 60; do
+            free -m
+            ps -eo pid,comm,rss --sort=-rss | head -n 8
+          done &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          pnpm --filter @solar/visual exec playwright test --config playwright.admin.config.ts --project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: admin-browser-evidence
+          name: admin-browser-evidence-${{ strategy.job-index }}
           path: tooling/visual/test-results/admin
   journey:
     needs: changes
@@ -393,7 +423,7 @@ jobs:
       - run: pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm plans:table --check
-      - run: node --test scripts/ci/affected.test.mjs scripts/ci/checks-map.test.mjs scripts/ci/visual-intended.test.mjs scripts/ci/reuse-run.test.mjs scripts/ci/coverage.test.mjs
+      - run: node --test scripts/ci/docs-check.test.mjs scripts/ci/affected.test.mjs scripts/ci/checks-map.test.mjs scripts/ci/visual-intended.test.mjs scripts/ci/reuse-run.test.mjs scripts/ci/coverage.test.mjs
       - name: Typecheck and lint (populate cache)
         run: pnpm turbo run typecheck lint lint:root ${TURBO_FILTER:+"$TURBO_FILTER"}
       - name: Typecheck and lint (verify FULL TURBO)

@@ -9,6 +9,11 @@ process.env.STORAGE_LOCAL_ROOT ??= resolve(__dirname, "test-results/tenant/media
 process.env.MEDIA_PUBLIC_BASE ??= "http://localhost:3212/media";
 
 export default defineConfig({
+  // Only this read-only test can run concurrently against the shared review fixture.
+  ...(process.env.TENANT_EN_REPEAT === "1" && {
+    globalSetup: "./tenant.global-setup.ts",
+    grep: /home section, quick view, packages and actual cart keep EN prices/,
+  }),
   // One CI retry for `next dev` timing on loaded runners; Playwright still reports such tests as "flaky".
   testDir: ".", testMatch: "tenant.spec.ts", workers: 1, retries: process.env.CI ? 1 : 0, timeout: 120_000,
   reporter: "list", outputDir: "test-results/tenant",

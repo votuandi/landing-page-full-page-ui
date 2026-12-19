@@ -84,6 +84,12 @@ export const CHECKS = {
       "packages/cache/", "apps/admin/src/lib/previewUrl.ts", "tooling/visual/preview.spec.ts", "tooling/visual/playwright.preview.config.ts"],
     specs: ["tooling/visual/preview.spec.ts"],
   },
+  "e2e:console": {
+    cmd: "bash scripts/local-ci.sh e2e console",
+    paths: [...shared, "apps/console/", "packages/auth/", "packages/db/", "packages/env/", "packages/ui/", "packages/themes/",
+      "tooling/visual/console.spec.ts", "tooling/visual/playwright.console.config.ts"],
+    specs: ["tooling/visual/console.spec.ts"],
+  },
   "e2e:admin": {
     cmd: "bash scripts/local-ci.sh e2e admin",
     paths: [...shared, "apps/admin/", "packages/cms-ui/", "packages/auth/", "packages/db/", "packages/plans/", "packages/platform/",
@@ -103,7 +109,7 @@ export const CHECKS = {
     cmd: "bash scripts/local-ci.sh e2e sections",
     paths: [...shared, "packages/cms-ui/", "packages/sections/", "packages/ui/", `${web}app/(site)/lab/`, "tooling/visual/cms-",
       "tooling/visual/fields.spec.ts", "tooling/visual/renderer.spec.ts", "tooling/visual/content.spec.ts", "tooling/visual/widgets.spec.ts",
-      "tooling/visual/playwright.sections.config.ts"],
+      "tooling/visual/a11y.spec.ts", "tooling/visual/playwright.sections.config.ts"],
     // Khớp testMatch của playwright.sections.config.ts.
     specs: ["sections-bundle", "fields", "renderer", "conversion", "content", "premium", "widgets", "preset-home", "t11", "cms-form",
       "cms-sections", "cms-content", "a11y"].map((name) => `tooling/visual/${name}.spec.ts`),

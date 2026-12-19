@@ -3,11 +3,8 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { fixture } from "./tenant.global-setup";
 import sharp from "sharp";
-
-function fixture(action: string) {
-  return execFileSync(process.execPath, ["--import", "tsx", "scripts/tenant-browser-fixture.ts", action], { cwd: resolve(__dirname, "../../apps/web"), encoding: "utf8" });
-}
 
 const origin = (id: string) => `http://${id}.localhost:3211`;
 const postSlug = "tien-dien-2-trieu-nen-lap-bao-nhieu-kwp";
@@ -386,8 +383,10 @@ test("JS disabled and reduced motion preserve SSR content", async ({ browser }) 
 });
 
 test.describe("review fixtures: EN, complete cart lookup, mobile controls and theme configuration", () => {
-  test.beforeAll(() => { fixture("setup"); });
-  test.afterAll(() => { fixture("cleanup"); });
+  if (process.env.TENANT_EN_REPEAT !== "1") {
+    test.beforeAll(() => { fixture("setup"); });
+    test.afterAll(() => { fixture("cleanup"); });
+  }
   const url = "http://review.localhost:3211";
   test("home section, quick view, packages and actual cart keep EN prices after switching and reload", async ({ page }, info) => {
     await page.context().addCookies([{ name: "solar-locale", value: "vi", url }]);
@@ -404,7 +403,7 @@ test.describe("review fixtures: EN, complete cart lookup, mobile controls and th
     }
     await page.getByRole("button", { name: "en", exact: true }).click();
     for (const reload of [false, true]) {
-      // networkidle after reload never settles on CI (README: flaky list); wait for load, then for hydration below.
+      // Wait for the EN content and interactive dialog below, independently of background requests.
       if (reload) await page.reload({ waitUntil: "load" });
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(products).toContainText("Contact");
