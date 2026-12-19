@@ -109,13 +109,24 @@ test("variants never upscale", async () => {
   assert.deepEqual(f.row().variants.map(v => v.width), [640, 640, 800, 800, 800, 800]);
 });
 
-test("hero w1280 under 200 KB", async () => {
+test("hero w1280 under 200 KB", async t => {
+  // Measure encoded output independently of CPU contention. The deadline has its own test.
+  const start = Date.now();
+  t.mock.method(Date, "now", () => start);
   const jpeg = await readFile(new URL("../../../web/public/images/solar-panels-hero.jpg", import.meta.url));
+  const expectedWidth = Math.min((await sharp(jpeg).metadata()).width, 1280);
   const f = setup(jpeg); await f.scan(job);
   assert.equal(f.row().status, "ready");
   const variants = f.row().variants.filter(v => v.key.includes("-w1280."));
-  assert.equal(variants.length, 2);
-  for (const variant of variants) assert.ok(variant.size <= 200 * 1024, `${variant.format}: ${variant.size}`);
+  assert.deepEqual(variants.map(v => v.format).sort(), ["avif", "webp"]);
+  for (const variant of variants) {
+    const bytes = f.files.get(variant.key)!;
+    assert.equal(sniff(bytes)?.mime, `image/${variant.format}`);
+    assert.equal((await sharp(bytes).metadata()).width, expectedWidth);
+    assert.equal(variant.width, expectedWidth);
+    assert.equal(variant.size, bytes.byteLength);
+    assert.ok(bytes.byteLength <= 200 * 1024, `${variant.format}: ${bytes.byteLength}`);
+  }
 });
 
 test("decompression bomb rejected, worker survives", async () => {
