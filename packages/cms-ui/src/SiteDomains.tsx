@@ -5,7 +5,7 @@ const statuses = { pending: "Chờ xác minh", verified: "Đã xác minh", activ
 type Provider = "caddy" | "cloudflare";
 type Row = {
   id: string; hostname: string; isPrimary: boolean; platform: boolean; status: keyof typeof statuses;
-  sslProvider: Provider; checkPending: boolean; lastCheckedAt: string | null; verificationToken: string | null;
+  sslProvider: Provider; cloudflareProvisioned?: boolean; checkPending: boolean; lastCheckedAt: string | null; verificationToken: string | null;
 };
 type Props = {
   rows: Row[]; enabled: boolean; used: number; limit: number;
@@ -88,12 +88,17 @@ function DnsGuide({ row, platformDomain, vpsIp }: { row: Row } & Pick<Props, "pl
   </details>;
 }
 
+function redirectApex(row: Row) {
+  return row.sslProvider === "cloudflare" && !row.platform && !row.hostname.startsWith("www.")
+    && row.status === "pending" && row.cloudflareProvisioned === false;
+}
+
 function removable(item: Row) {
   return !item.platform && !item.isPrimary && item.status !== "removed" && item.sslProvider === "cloudflare";
 }
 
 export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp, canManage, consoleMode, action, refreshAction }: Props) {
-  const pending = rows.some(row => row.checkPending || row.status === "pending" || row.status === "verified");
+  const pending = rows.some(row => row.checkPending || row.status === "verified" || (row.status === "pending" && !redirectApex(row)));
   useEffect(() => {
     if (!pending) return;
     const interval = setInterval(() => {
@@ -125,7 +130,7 @@ export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp,
       return <article key={row.id} aria-label={row.hostname} className="min-w-0 space-y-3 rounded-card border border-line/20 bg-bg-elevated p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="min-w-0 break-all text-lg font-semibold" translate="no">{row.hostname}</h2>
-          <span className="rounded-pill bg-bg-tint px-3 py-1 text-sm font-medium" aria-live="polite">{statuses[row.status]}</span>
+          <span className="rounded-pill bg-bg-tint px-3 py-1 text-sm font-medium" aria-live="polite">{redirectApex(row) ? "Mặc định chuyển hướng sang www" : statuses[row.status]}</span>
         </div>
         <p className="text-sm">{row.isPrimary ? "Tên miền chính" : "Tên miền phụ"}{row.platform && " · Nền tảng (không thể gỡ)"}
           {custom && recommended && !row.isPrimary && consoleMode && " · Đề xuất làm tên miền chính"}</p>

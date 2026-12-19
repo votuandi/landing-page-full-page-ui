@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { createDb, createPlatformDb } from "../client.ts";
 import { forPlatform } from "../repository.ts";
-import { changeSiteDomain } from "../siteDomains.ts";
+import { changeSiteDomain, listSiteDomains } from "../siteDomains.ts";
 import { cloudflareCost } from "../index.ts";
 
 test("Cloudflare removal is scoped, primary protected and tombstones retry", { skip: !process.env.DATABASE_URL }, async t => {
@@ -35,6 +35,7 @@ test("Cloudflare removal is scoped, primary protected and tombstones retry", { s
   const before = await cloudflareCost(ops, actorId);
   const saved = { status: "active" as const, cfHostnameId: randomUUID() };
   await cf.sync(candidates[0]!, async () => saved);
+  assert.equal((await listSiteDomains(ops, scope)).rows.filter(item => item.cloudflareProvisioned).length, 1);
   assert.equal((await cloudflareCost(ops, actorId)).count, before.count + 1);
   await changeSiteDomain(ops, scope, remove);
   await assert.rejects(changeSiteDomain(ops, scope, remove));
@@ -51,4 +52,62 @@ test("Cloudflare removal is scoped, primary protected and tombstones retry", { s
   await ops.domain.create({ data: sample(100) });
   const cost = await cloudflareCost(ops, actorId);
   assert.equal(cost.usd, (before.count + 1) / 10);
+});
+
+async function fixture(t: TestContext) {
+  const ops = createPlatformDb({ pool: 2 });
+  const tenantId = randomUUID(), siteId = randomUUID(), actorId = randomUUID(), hostname = tenantId + ".vn";
+  const scope = { tenantId, siteId, actorId, platformDomain: "solar.vn", provider: "cloudflare" as const };
+  t.after(async () => {
+    await ops.tenant.deleteMany({ where: { id: tenantId } });
+    await ops.$disconnect();
+  });
+  await ops.tenant.create({ data: { id: tenantId, slug: tenantId, name: "[DỮ LIỆU MẪU]", planId: "basic", status: "active" } });
+  await ops.site.create({ data: { id: siteId, tenantId, name: "[DỮ LIỆU MẪU]", themeId: "t15" } });
+  return { ops, scope, tenantId, siteId, hostname };
+}
+
+test("SSL loss and remote deletion restore the platform primary and invalidate all hosts", { skip: !process.env.DATABASE_URL }, async t => {
+  const { ops, scope, tenantId, siteId, hostname } = await fixture(t);
+  const platform = tenantId + ".solar.vn";
+  await ops.domain.create({ data: { tenantId, siteId, hostname: platform, isPrimary: true, status: "active", verificationToken: randomUUID() } });
+  await changeSiteDomain(ops, scope, { operation: "add", hostname });
+  const www = "www." + hostname;
+  const cf = forPlatform(ops).cloudflare;
+  for (const status of ["pending", "error"] as const) {
+    const cfHostnameId = randomUUID();
+    const row = await ops.domain.update({ where: { hostname: www }, data: { status: "active", cfHostnameId } });
+    await changeSiteDomain(ops, scope, { operation: "primary", domainId: row.id });
+    const candidate = (await cf.page(scope.platformDomain)).find(item => item.id === row.id)!;
+    const before = await ops.outbox.findMany({ where: { tenantId } });
+    await cf.sync(candidate, async () => ({ status, cfHostnameId: status === "pending" ? cfHostnameId : null }));
+    const primary = await ops.domain.findMany({ where: { tenantId, isPrimary: true } });
+    assert.deepEqual(primary.map(domain => domain.hostname), [platform]);
+    const job = await ops.outbox.findFirstOrThrow({ where: { tenantId, id: { notIn: before.map(item => item.id) } } });
+    assert.deepEqual((job.payload as { hosts: string[] }).hosts.sort(), [hostname, www, platform].sort());
+  }
+});
+
+test("timed out POST retains tombstone until a late owned hostname can be deleted", { skip: !process.env.DATABASE_URL }, async t => {
+  const { ops, scope, hostname } = await fixture(t);
+  await changeSiteDomain(ops, scope, { operation: "add", hostname });
+  const cf = forPlatform(ops).cloudflare;
+  const candidate = async () => (await cf.page(scope.platformDomain)).find(item => item.hostname === "www." + hostname)!;
+  const row = await candidate();
+  await assert.rejects(cf.sync(row, async current => {
+    await current.beginPost();
+    throw new Error("timeout");
+  }), /timeout/);
+  await changeSiteDomain(ops, scope, { operation: "remove", domainId: row.id });
+  await cf.sync(await candidate(), async current => {
+    assert.equal(current.postPending, true);
+    return undefined;
+  });
+  assert.equal((await candidate()).status, "removed");
+  await assert.rejects(changeSiteDomain(ops, scope, { operation: "add", hostname }));
+  await cf.sync(await candidate(), async current => {
+    assert.equal(current.postPending, true);
+    return { status: "removed", cfHostnameId: null };
+  });
+  assert.equal(await candidate(), undefined);
 });

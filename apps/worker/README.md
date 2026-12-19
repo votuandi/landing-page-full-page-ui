@@ -145,3 +145,12 @@ Khi mất phản hồi POST, worker nhận lại hostname có metadata solar_dom
 Không có metadata và không có ID khớp thì worker dừng đồng bộ bản ghi đó, ghi ID nội bộ và thử lại
 ở vòng sau. Kiểm tra audit của zone và ID trong log trước khi dọn hostname mồ côi thủ công.
 Gỡ và chờ dọn xong trước khi đổi provider. Mặc định Caddy không gọi API Cloudflare.
+
+Trước POST, worker ghi riêng sự kiện `domain.cf.post` vào AuditLog, cần ít nhất hai kết nối
+trong pool worker. Nếu kết quả không rõ, một lần GET rỗng không giải phóng tên miền và worker
+không POST lại. Khi Cloudflare trả về metadata đúng, worker lưu ID hoặc xóa hostname đã gỡ.
+Nếu không thể đối soát tự động, giữ bản ghi cách ly. Chỉ sau khi xác nhận với Cloudflare rằng
+yêu cầu cũ đã kết thúc và không còn hostname tương ứng, người vận hành mới được ghi sự kiện
+`domain.cf.resolved` với actorType system, đúng tenantId, entity Domain và entityId của lần tạo.
+Không sửa hoặc xóa sự kiện cũ. Nếu tên miền chính ngừng hoạt động, worker chuyển sang
+`<slug>.<PLATFORM_DOMAIN>` đã xác minh trong cùng giao dịch và làm mới cache mọi host của site.

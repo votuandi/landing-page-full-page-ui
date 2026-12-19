@@ -10,7 +10,7 @@ type Config = {
   CLOUDFLARE_APEX_HOSTS?: string;
   CLOUDFLARE_METADATA?: string;
 };
-type Row = { id: string; hostname: string; verificationToken: string; status: string; cfHostnameId: string | null };
+type Row = { postPending: boolean; beginPost(): Promise<void>; rejectPost(): Promise<void>; id: string; hostname: string; verificationToken: string; status: string; cfHostnameId: string | null };
 const resolver = new Resolver({ timeout: 1500, tries: 1 });
 const invalid = () => new Error("Cloudflare chưa xác nhận tên miền");
 
@@ -31,6 +31,7 @@ export async function reconcile(env: Config, row: Row, request = fetch, txt = (h
       const response = await request(url + path, { method, redirect: "error", signal: AbortSignal.timeout(4000),
         headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN, "Content-Type": "application/json" },
         body: JSON.stringify(body) });
+      if (method === "POST" && [400, 401, 403, 429].includes(response.status)) await row.rejectPost();
       if (!response.ok) throw invalid();
       const data = await response.json();
       if (data?.success !== true || !data.result) throw invalid();
@@ -46,6 +47,9 @@ export async function reconcile(env: Config, row: Row, request = fetch, txt = (h
     if (cfHostnameId && remote.id !== cfHostnameId && !removing) return { status: "error" as const, cfHostnameId: null };
     if (cfHostnameId ? remote.id !== cfHostnameId : remote.custom_metadata?.solar_domain !== row.id) throw invalid();
   }
+  // An empty listing cannot disprove a timed-out POST. Never repeat it or
+  // release the tombstone until we can reconcile an owned hostname.
+  if (!remote && row.postPending) return;
   if (removing) {
     if (remote) {
       const deleted = await api("DELETE", "/" + remote.id);
@@ -55,6 +59,7 @@ export async function reconcile(env: Config, row: Row, request = fetch, txt = (h
   }
   if (!remote) {
     if (cfHostnameId) return { status: "error" as const, cfHostnameId: null };
+    await row.beginPost();
     remote = await api("POST", "", { hostname, ssl: { method: "http", type: "dv" },
       custom_metadata: env.CLOUDFLARE_METADATA === "true" ? { solar_domain: row.id } : undefined });
   }

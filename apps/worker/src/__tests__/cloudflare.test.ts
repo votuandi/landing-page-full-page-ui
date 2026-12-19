@@ -3,7 +3,7 @@ import test from "node:test";
 import { reconcile } from "../cloudflare.ts";
 
 const env = { DOMAIN_PROVIDER: "cloudflare" as const, CLOUDFLARE_ZONE_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "private" };
-const row = { id: "local", hostname: "www.example.vn", verificationToken: "token", status: "pending" as const, cfHostnameId: null };
+const row = { postPending: false, beginPost: async () => {}, rejectPost: async () => {}, id: "local", hostname: "www.example.vn", verificationToken: "token", status: "pending" as const, cfHostnameId: null };
 const remote = { id: "remote", hostname: row.hostname, status: "active", ssl: { status: "active" } };
 const dns = async () => [["to", "ken"]];
 const ok = (result: unknown) => Response.json({ success: true, result });
@@ -66,4 +66,24 @@ test("explicit apex opt-in and local metadata on POST", async () => {
       return ok({ ...remote, hostname });
     }, dns);
   assert.equal(result?.status, "active");
+});
+
+test("timeout → remove → empty list → late metadata → DELETE", async () => {
+  let postPending = false;
+  const current = { ...row, beginPost: async () => { postPending = true; } };
+  await assert.rejects(reconcile(env, current, async (_, init) => {
+    if (init?.method === "GET") return ok([]);
+    throw new Error("timeout");
+  }, dns));
+  assert.equal(postPending, true);
+  const removed = { ...current, status: "removed", postPending };
+  assert.equal(await reconcile(env, removed, async () => ok([]), dns), undefined);
+  await assert.rejects(reconcile(env, removed, async () => ok([remote]), dns));
+  const calls: string[] = [];
+  const result = await reconcile(env, removed, async (_, init) => {
+    calls.push(init!.method!);
+    return init?.method === "GET" ? ok([{ ...remote, custom_metadata: { solar_domain: row.id } }]) : ok({ id: remote.id });
+  }, dns);
+  assert.deepEqual(calls, ["GET", "DELETE"]);
+  assert.equal(result?.status, "removed");
 });

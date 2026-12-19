@@ -120,3 +120,22 @@ test("Cloudflare defaults to www, only console can remove a non-primary pair", (
     assert.doesNotMatch(renderToStaticMarkup(<SiteDomains {...props} rows={pair} {...change} />), /value="remove"/);
   }
 });
+
+test("Cloudflare redirect apex stops polling once www is active, except on manual check or provisioning", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  for (const [provisioned, checkPending, wwwPending] of [
+    [false, false, false], [true, false, false], [false, true, false], [false, false, true],
+  ] as const) {
+    const refreshAction = t.mock.fn(async () => {});
+    const apex = { ...row, sslProvider: "cloudflare" as const, cloudflareProvisioned: provisioned, checkPending };
+    const www = { ...apex, id: "2", hostname: "www.client.vn", checkPending: false,
+      status: wwwPending ? "pending" as const : "active" as const };
+    const view = await mount(<SiteDomains {...props} rows={[apex, www]} refreshAction={refreshAction} />);
+    try {
+      t.mock.timers.tick(30000);
+      assert.equal(refreshAction.mock.callCount(), provisioned || checkPending || wwwPending ? 2 : 0);
+      const badge = view.container.querySelector("article [aria-live]")!;
+      assert.equal(badge.textContent, provisioned ? "Chờ xác minh" : "Mặc định chuyển hướng sang www");
+    } finally { view.unmount(); }
+  }
+});

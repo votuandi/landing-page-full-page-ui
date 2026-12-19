@@ -42,13 +42,13 @@ async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, 
   if (!site) throw new SiteDomainError("missing");
   const enabled = can(site.tenant, "customDomain", { disabled });
   const domains = await tx.domain.findMany({ where: { tenantId, siteId }, orderBy: { hostname: "asc" },
-    select: { id: true, hostname: true, status: true, isPrimary: true, sslProvider: true, lastCheckedAt: true, checkRequestedAt: true, verificationToken: true } });
+    select: { id: true, hostname: true, status: true, isPrimary: true, sslProvider: true, cfHostnameId: true, lastCheckedAt: true, checkRequestedAt: true, verificationToken: true } });
   const used = new Set<string>();
-  const rows = domains.map(({ checkRequestedAt, ...row }) => {
+  const rows = domains.map(({ checkRequestedAt, cfHostnameId, ...row }) => {
     const platform = platformHost(row.hostname, platformDomain);
     const custom = !platform && row.status !== "removed";
     if (custom) used.add(row.hostname.replace(/^www\./, ""));
-    return { ...row, platform, lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+    return { ...row, platform, cloudflareProvisioned: Boolean(cfHostnameId), lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
       checkPending: custom && checkRequestedAt !== null && (!row.lastCheckedAt || checkRequestedAt > row.lastCheckedAt),
       verificationToken: custom && enabled ? row.verificationToken : null };
   });
