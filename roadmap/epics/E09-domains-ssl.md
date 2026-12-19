@@ -60,7 +60,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **Sau review** kiểm tranh chấp DELETE với ask, hai worker cùng ghi, audit scan và DNS thay đổi trong handshake. Lượt kiểm sau vẫn đúng giây 60. Thử riêng với PostgreSQL, proxy thật và Caddy qua socket nội bộ, GET / từ 200 trước release sang 404 tại 59,284 giây sau release khi không gửi invalidation.
 - Phụ thuộc: S01 · Agent: Codex (review Claude adversarial) · Cỡ: M
 
-### E9-S03 · Cloudflare for SaaS (Custom Hostnames)
+### E9-S03 · Cloudflare for SaaS (Custom Hostnames) ✅ · PR [#98](https://github.com/votuandi/landing-page-full-page-ui/pull/98) · hoãn AC2
 **Là** chủ dự án, **tôi muốn** lựa chọn dùng Cloudflare làm lớp SSL/CDN/WAF cho tên miền khách, **để** chạy trên AWS hoặc khi cần chống DDoS.
 - **Chi tiết**: `DOMAIN_PROVIDER=caddy|cloudflare`. Với Cloudflare: thêm tên miền → gọi API tạo Custom Hostname
   (DCV qua HTTP hoặc TXT), lưu `cfHostnameId`, đồng bộ trạng thái SSL bằng webhook/poll; khách CNAME tới
@@ -70,10 +70,12 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   đã bật Apex Proxying. Origin chỉ nhận traffic từ Cloudflare (Authenticated Origin Pulls hoặc danh sách IP), SNI/TLS tới origin
   cấu hình đúng.
 - **AC**:
-  - [ ] Thêm/xóa tên miền đồng bộ hai chiều với Cloudflare.
+  - [x] Thêm/xóa tên miền đồng bộ hai chiều với Cloudflare. Mock API trong worker/cloudflare.test.ts, cloudflare.int.test.ts và console.spec.ts (gỡ cặp).
   - [ ] Thử thật với 1 tên miền `www` và 1 apex (DNS Cloudflare) trên staging: HTTPS hợp lệ.
-  - [ ] Gọi thẳng IP origin với Host của khách → bị từ chối.
-  - [ ] Cùng codebase chạy được cả hai provider (test với mock API).
+  - [x] Gọi thẳng IP origin với Host của khách → bị từ chối. infra/cloudflare/smoke.sh trả 403 khi thiếu chứng chỉ client cho www và apex local.
+  - [x] Cùng codebase chạy được cả hai provider (test với mock API). cloudflare.test.ts và env.test.ts kiểm Caddy mặc định, HTTP DCV và cấu hình worker.
+- **Đã merge** `9566bd7` theo yêu cầu chủ dự án. [Workspace 50478548106](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50478548106) và [Images 50478548148](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50478548148) qua trên `a2b1e88`.
+- **AC2 hoãn** vì chưa có tên miền staging. Trước khi triển khai Cloudflare, kiểm HTTPS thật cho cả www và apex, thời gian cấp và kiểm tra gọi thẳng origin theo `infra/cloudflare/README.md`. Chỉ tick sau khi có bằng chứng.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
 ### E9-S04 · Tên miền chính, www và chuyển hướng

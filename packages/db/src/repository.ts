@@ -1,4 +1,5 @@
 import { domainVerification } from "./domainVerification.ts";
+import { cloudflareRepository } from "./cloudflare.ts";
 import { platformAdmins } from "./platformAdmins.ts";
 import { collectRefs, collectionSchemas, migrateSectionData, sectionRegistry } from "@solar/sections";
 import type { Prisma } from "../generated/client.ts";
@@ -178,6 +179,7 @@ export function forPlatform(db: Db | PlatformDb) {
 function platformRepository(db: PlatformDb) {
   const client = platformClient(db);
   return {
+    cloudflare: cloudflareRepository(db),
     domains: {
       verification: (platform: string) => domainVerification(db, platform),
       sites: (actorId: string) => client.$transaction(async tx => {
@@ -213,3 +215,7 @@ export type HostRecord = {
   isPrimary: boolean; tenantStatus: TenantStatus; primaryHost: string | null;
 };
 export type SlugRecord = { tenantId: string; siteId: string; tenantStatus: TenantStatus };
+
+export function cloudflareCost(db: PlatformDb, actorId: string) {
+  return forPlatform(db).cloudflare.cost(actorId);
+}

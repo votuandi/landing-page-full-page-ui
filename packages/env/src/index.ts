@@ -49,9 +49,18 @@ export const webEnv = z.object({ ...common, ...preview,
   if (env.MULTI_TENANT === "1" && !env.DATABASE_URL) ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "bắt buộc khi MULTI_TENANT=1" });
 });
 export const workerEnv = z.object({ ...common, ...dns, PLATFORM_DOMAIN: optional(domain),
+  CLOUDFLARE_ZONE_ID: optional(text.regex(/^[0-9a-f]{32}$/i, "zone ID không hợp lệ")),
+  CLOUDFLARE_API_TOKEN: optional(text.regex(/^\S+$/, "token không hợp lệ")), CLOUDFLARE_METADATA: bool,
+  CLOUDFLARE_APEX_HOSTS: optional(text.refine(list => list.split(",").every(host => domain.safeParse(host.trim()).success), "danh sách apex không hợp lệ")),
   FFMPEG_PATH: path, FFPROBE_PATH: path,
   MEDIA_REQUIRE_FFMPEG: optional(z.enum(["0", "1"], { error: "chỉ nhận 0 hoặc 1" })),
   PLATFORM_DATABASE_URL: database("app_platform"), REVALIDATE_SECRET: optional(text), WEB_REVALIDATE_URLS: httpList,
+}).superRefine((env, ctx) => {
+  if (env.DOMAIN_PROVIDER === "cloudflare") {
+    for (const key of ["PLATFORM_DOMAIN", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_API_TOKEN"] as const) {
+      if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "bắt buộc khi bật Cloudflare" });
+    }
+  }
 });
 export const consoleEnv = z.object({ ...common, ...dns, PLATFORM_DATABASE_URL: database("app_platform"),
   PLATFORM_DOMAIN: domain, CONSOLE_ALLOWED_IPS: optional(text),

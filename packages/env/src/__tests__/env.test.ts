@@ -152,8 +152,20 @@ test("Cấu hình DNS cho admin, console và worker", () => {
   for (const schema of [adminEnv, consoleEnv, workerEnv]) {
     assert.equal(schema.parse(both).DOMAIN_PROVIDER, "caddy");
     assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "" }).DOMAIN_PROVIDER, "caddy");
-    assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "cloudflare", VPS_IP: "192.0.2.1" }).VPS_IP, "192.0.2.1");
+    assert.equal(schema.parse({ ...both, CLOUDFLARE_ZONE_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fixture", DOMAIN_PROVIDER: "cloudflare", VPS_IP: "192.0.2.1" }).VPS_IP, "192.0.2.1");
     assert.equal(schema.safeParse({ ...both, DOMAIN_PROVIDER: "other" }).success, false);
     assert.equal(schema.safeParse({ ...both, VPS_IP: "host.vn" }).success, false);
   }
+});
+
+test("worker chỉ cần cấu hình Cloudflare khi bật", () => {
+  const base = { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar" };
+  assert.equal(workerEnv.parse(base).DOMAIN_PROVIDER, "caddy");
+  const cf = { ...base, DOMAIN_PROVIDER: "cloudflare", PLATFORM_DOMAIN: "solar.vn",
+    CLOUDFLARE_ZONE_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "private" };
+  assert.ok(workerEnv.safeParse(cf).success);
+  for (const key of ["PLATFORM_DOMAIN", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_API_TOKEN"]) {
+    assert.equal(workerEnv.safeParse({ ...cf, [key]: "" }).success, false);
+  }
+  assert.equal(workerEnv.safeParse({ ...cf, CLOUDFLARE_APEX_HOSTS: "*.vn" }).success, false);
 });

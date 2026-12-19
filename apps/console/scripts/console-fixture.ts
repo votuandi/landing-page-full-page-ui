@@ -23,13 +23,19 @@ async function main() {
         ip: "192.0.2.45", userAgent: "console-e2e" });
       assert.ok(result.ok);
       process.stdout.write(result.cookie.value);
-    } else if (action === "domains") {
+    } else if (action === "domains" || action === "cloudflare") {
       const slug = "e9-" + id;
       const name = "[DỮ LIỆU MẪU] Tên miền";
       await db.tenant.create({ data: { id, slug, name, planId: "basic", status: "active" } });
       const repo = forTenant(db, id);
       const site = await repo.site.create({ name, themeId: "t15", profile: { name } });
       await repo.domain.create({ siteId: site.id, hostname: slug + ".solar.localhost", status: "active", isPrimary: true, verificationToken: id });
+      if (action === "cloudflare") {
+        for (const prefix of ["", "www."]) {
+          await repo.domain.create({ siteId: site.id, hostname: prefix + id + ".test", status: "active",
+            sslProvider: "cloudflare", cfHostnameId: randomBytes(16).toString("hex"), verificationToken: id });
+        }
+      }
       process.stdout.write(site.id);
     } else if (action === "dnsError") {
       const repo = forTenant(db, id);

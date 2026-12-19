@@ -104,3 +104,38 @@ for (const status of ["error", "active"] as const) test(`recheck ${status} witho
     assert.equal(refreshed.mock.callCount(), 1);
   } finally { view.unmount(); }
 });
+
+test("Cloudflare defaults to www, only console can remove a non-primary pair", () => {
+  const pair = ["client.vn", "www.client.vn"].map(hostname => ({ ...row, id: hostname, hostname, sslProvider: "cloudflare" as const }));
+  const html = renderToStaticMarkup(<SiteDomains {...props} rows={pair} vpsIp="192.0.2.1" />);
+  assert.match(html, /chuyển hướng/);
+  assert.match(html, /Apex Proxying/);
+  assert.doesNotMatch(html, /ALIAS|192.0.2.1/);
+  assert.equal(html.match(/value="remove"/g)?.length, 1);
+  for (const change of [{ consoleMode: false }, { canManage: false }, { rows: [row] },
+    { rows: [pair[0]!] }, { enabled: false },
+    ...[{ platform: true }, { status: "removed" as const }, { sslProvider: "caddy" as const }]
+      .map(change => ({ rows: [pair[0]!, { ...pair[1]!, ...change }] })),
+    ...pair.map(primary => ({ rows: pair.map(item => ({ ...item, isPrimary: item === primary })) }))]) {
+    assert.doesNotMatch(renderToStaticMarkup(<SiteDomains {...props} rows={pair} {...change} />), /value="remove"/);
+  }
+});
+
+test("Cloudflare redirect apex stops polling once www is active, except on manual check or provisioning", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  for (const [provisioned, checkPending, wwwPending] of [
+    [false, false, false], [true, false, false], [false, true, false], [false, false, true],
+  ] as const) {
+    const refreshAction = t.mock.fn(async () => {});
+    const apex = { ...row, sslProvider: "cloudflare" as const, cloudflareProvisioned: provisioned, checkPending };
+    const www = { ...apex, id: "2", hostname: "www.client.vn", checkPending: false,
+      status: wwwPending ? "pending" as const : "active" as const };
+    const view = await mount(<SiteDomains {...props} rows={[apex, www]} refreshAction={refreshAction} />);
+    try {
+      t.mock.timers.tick(30000);
+      assert.equal(refreshAction.mock.callCount(), provisioned || checkPending || wwwPending ? 2 : 0);
+      const badge = view.container.querySelector("article [aria-live]")!;
+      assert.equal(badge.textContent, provisioned ? "Chờ xác minh" : "Mặc định chuyển hướng sang www");
+    } finally { view.unmount(); }
+  }
+});
