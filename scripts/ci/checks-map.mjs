@@ -109,10 +109,10 @@ export const CHECKS = {
     cmd: "bash scripts/local-ci.sh e2e sections",
     paths: [...shared, "packages/cms-ui/", "packages/sections/", "packages/ui/", `${web}app/(site)/lab/`, "tooling/visual/cms-",
       "tooling/visual/fields.spec.ts", "tooling/visual/renderer.spec.ts", "tooling/visual/content.spec.ts", "tooling/visual/widgets.spec.ts",
-      "tooling/visual/playwright.sections.config.ts"],
+      "tooling/visual/a11y.spec.ts", "tooling/visual/playwright.sections.config.ts"],
     // Khớp testMatch của playwright.sections.config.ts.
     specs: ["sections-bundle", "fields", "renderer", "conversion", "content", "premium", "widgets", "preset-home", "t11", "cms-form",
-      "cms-sections", "cms-content"].map((name) => `tooling/visual/${name}.spec.ts`),
+      "cms-sections", "cms-content", "a11y"].map((name) => `tooling/visual/${name}.spec.ts`),
   },
 };
 
