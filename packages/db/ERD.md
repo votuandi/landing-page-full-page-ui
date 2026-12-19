@@ -151,6 +151,8 @@ erDiagram
     Boolean isPrimary
     DomainStatus status
     String verificationToken
+    DateTime lastCheckedAt
+    DateTime checkRequestedAt
     DateTime verifiedAt
     SslProvider sslProvider
     String cfHostnameId

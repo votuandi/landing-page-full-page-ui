@@ -66,7 +66,7 @@ có unit/integration hiện hữu và e2e cho luồng ứng dụng; `tooling/esl
 |---|---|---|
 | Xem trang → dự toán → gửi lead | `journey.spec.ts`: toàn bộ luồng đến hộp thư CMS trên t08/t12/t15, giỏ báo giá t13/t15 và popup tự mở t13; `conversion.spec.ts` kiểm segment/dự toán/prefill; `turnstile.spec.ts` kiểm gửi lead | CI job `journey` đo thời gian bước smoke, mục tiêu ≤ 6 phút |
 | CMS sửa → revalidate | `production.spec.ts`: tenant revalidate và nội dung production; `admin.spec.ts`: chỉnh nội dung | E14-S02 bổ sung khi cần trong luồng chuyển đổi |
-| Thêm tên miền | Chưa có màn thêm tên miền. Đang có: `tenant.spec.ts` › "secondary domain redirects to primary host…" (định tuyến theo host), `domainResolve.int.test.ts` (resolve tên miền với Postgres), `admin.spec.ts` chỉ kiểm quyền vào `/ten-mien`. Test "tên miền gửi" (E11-S06) là tên miền gửi email, không thuộc luồng này | E9-S01/E9-S02 viết e2e thêm tên miền → xác minh DNS → site chạy trên host mới |
+| Thêm tên miền | `console.spec.ts` và `admin.spec.ts` › E9-S01 kiểm cặp apex + www, yêu cầu kiểm tra, quyền owner và đổi chính khi fixture chuyển sang active. `tenant.spec.ts` kiểm chuyển hướng host phụ. | E9-S02 kiểm xác minh DNS và TLS thật |
 
 ## Chọn phạm vi và xử lý flaky
 

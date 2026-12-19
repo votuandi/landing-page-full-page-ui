@@ -29,8 +29,9 @@ const common = {
   MEDIA_PUBLIC_BASE: http, MEDIA_PUBLIC_BASE_LOCAL: http, MEDIA_PUBLIC_BASE_S3: http,
   MEDIA_BACKUP_DIR: optional(text),
 };
+const dns = { DOMAIN_PROVIDER: optional(z.enum(["caddy", "cloudflare"])).default("caddy"), VPS_IP: optional(z.ipv4()) };
 const preview = { PLATFORM_DOMAIN: optional(domain), PREVIEW_SECRET: optional(secret) };
-export const adminEnv = z.object({ ...common, ...preview,
+export const adminEnv = z.object({ ...common, ...dns, ...preview,
   RESEND_DOMAINS_API_KEY: optional(text),
   TENANT_PUBLIC_PORT: port,
   DATABASE_URL: database("app_runtime"), PLATFORM_DOMAIN: domain, ADMIN_SESSION_SECRET: secret,
@@ -52,7 +53,7 @@ export const workerEnv = z.object({ ...common,
   MEDIA_REQUIRE_FFMPEG: optional(z.enum(["0", "1"], { error: "chỉ nhận 0 hoặc 1" })),
   PLATFORM_DATABASE_URL: database("app_platform"), REVALIDATE_SECRET: optional(text), WEB_REVALIDATE_URLS: httpList,
 });
-export const consoleEnv = z.object({ ...common, PLATFORM_DATABASE_URL: database("app_platform"),
+export const consoleEnv = z.object({ ...common, ...dns, PLATFORM_DATABASE_URL: database("app_platform"),
   PLATFORM_DOMAIN: domain, CONSOLE_ALLOWED_IPS: optional(text),
   CONSOLE_SESSION_SECRET: secret, ADMIN_SESSION_SECRET: optional(secret),
 }).superRefine((env, ctx) => {

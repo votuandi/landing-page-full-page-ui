@@ -1535,3 +1535,28 @@ test("landing a/b: gói không có abTest bị chặn ở server", async ({ page
     await expect(panel.getByRole("button", { name: "Bắt đầu thử nghiệm", exact: true })).toHaveCount(0);
   } finally { fixture("landing-limit", "restore"); }
 });
+
+test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản lý", async ({ page, browser }, info) => {
+  const site = "admin-e9", url = origin(site) + "/ten-mien";
+  await login(page, "owner@demo.vn", password(), site);
+  await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+  await page.goto(url);
+  await page.locator('input[name="hostname"]').fill("www.admin-e9.test");
+  await page.getByRole("button", { name: "Thêm tên miền" }).click();
+  await expect(page.getByRole("article", { name: "admin-e9.test", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đặt làm tên miền chính" })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("domains-owner.png"), fullPage: true });
+  const noJS = await browser.newPage({ javaScriptEnabled: false, storageState: await page.context().storageState() });
+  try {
+    await noJS.goto(url);
+    const apex = noJS.getByRole("article", { name: "admin-e9.test", exact: true });
+    await apex.getByRole("button", { name: "Kiểm tra ngay" }).click();
+    await expect(noJS.getByText("Đã gửi yêu cầu kiểm tra DNS.")).toBeVisible();
+  } finally { await noJS.close(); }
+  fixture("domains-deny");
+  await page.reload();
+  await expect(page.getByRole("article", { name: "www.admin-e9.test", exact: true })).toBeVisible();
+  await expect(page.getByText("Bạn chỉ có quyền xem tên miền.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kiểm tra ngay" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thêm tên miền" })).toHaveCount(0);
+});

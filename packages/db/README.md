@@ -289,8 +289,13 @@ SQL SECURITY DEFINER do `app_platform` sở hữu; không mở scope cho truy v�
 `DomainStatus`, `TenantStatus` export từ `@solar/db`. Proxy kiểm trạng thái domain
 và tenant trước khi phục vụ, kể cả chứng chỉ TLS vẫn còn hạn.
 
+Console dùng `forPlatform(db).domains.sites(actorId)` để chọn site. Sau khi kiểm tra phiên và quyền,
+console và CMS gọi `listSiteDomains(db, scope)` và `changeSiteDomain(db, scope, command)`. Tên miền gốc
+và www được thêm trong một giao dịch, dùng chung token và tính một suất. Chỉ console được đặt bản ghi
+`active` làm chính. Nút kiểm tra ghi `checkRequestedAt`. Job E9-S02 sẽ cập nhật `lastCheckedAt` và trạng thái.
+
 Chuyển domain sang tenant khác: gỡ bản ghi cũ, tạo bản ghi `pending` với
-`verificationToken` mới rồi xác minh lại (API E8 triển khai). Invalidate toàn bộ
+`verificationToken` mới rồi xác minh lại (E9-S02). Invalidate toàn bộ
 host bị ảnh hưởng sau commit; đổi primary phải invalidate cả alias của site.
 Chi tiết cache và ranh giới `Host` ở [web/README](../../apps/web/README.md).
 

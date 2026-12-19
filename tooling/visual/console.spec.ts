@@ -7,7 +7,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "dnsError" | "activate") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -48,7 +48,7 @@ test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản l
     const pending = (await context.cookies()).find(c => c.name === "platform_pending");
     expect(pending).toBeDefined();
     await context.addCookies([{ ...pending!, name: "platform_sid" }]);
-    for (const path of ["/", "/super-admin"]) {
+    for (const path of ["/", "/super-admin", "/ten-mien"]) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/2fa$/);
     }
@@ -145,4 +145,58 @@ test("console: form mở sẵn không thể thêm admin khi phiên không còn �
     await other.close();
     fixture("cleanup");
   }
+});
+
+test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính khi active", async ({ page }, info) => {
+  const errors: Error[] = [];
+  page.on("pageerror", error => errors.push(error));
+  page.on("console", message => {
+    if (message.type() === "error" && /hydrat/i.test(message.text())) errors.push(new Error(message.text()));
+  });
+  test.setTimeout(120000);
+  fixture("create");
+  try {
+    const site = fixture("domains");
+    await login(page, email, password);
+    const secret = await page.getByLabel("Khóa thiết lập").inputValue();
+    await page.getByLabel("Mã xác thực").fill(totp(secret));
+    await page.getByRole("button", { name: "Xác nhận" }).press("Enter");
+    await expect(page).toHaveURL(/:3002\/$/);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("link", { name: "Tên miền", exact: true }).click();
+    await page.getByLabel("Chọn site").selectOption(site);
+    await page.getByRole("button", { name: "Xem tên miền" }).click();
+    const host = id + ".test";
+    await page.locator('input[name="hostname"]').fill("https://www." + host + "/");
+    await page.getByRole("button", { name: "Thêm tên miền" }).click();
+    const apex = page.getByRole("article", { name: host, exact: true });
+    await expect(apex).toContainText("Chờ xác minh");
+    const www = page.getByRole("article", { name: "www." + host, exact: true });
+    await expect(www).toContainText("Chờ xác minh");
+    const primary = apex.getByRole("button", { name: "Đặt làm tên miền chính" });
+    await expect(primary).toBeDisabled();
+    // Neither host can keep polling alive through a pending or verified status.
+    fixture("dnsError");
+    await page.reload();
+    await expect(apex).toContainText("Lỗi");
+    await expect(www).toContainText("Lỗi");
+    await expect(primary).toBeDisabled();
+    await apex.getByRole("button", { name: "Kiểm tra ngay" }).click();
+    await expect(page).toHaveURL(/ok=check$/);
+    await expect(apex).toContainText("Lỗi");
+    await expect(www).toContainText("Lỗi");
+    fixture("activate");
+    await expect(primary).toBeEnabled({ timeout: 35000 });
+    await expect(apex).toContainText("Đang hoạt động");
+    await expect(www).toContainText("Lỗi");
+    await apex.locator("summary").click();
+    await expect(apex.getByText("Tenten", { exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("domains.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: info.outputPath("domains-mobile.png"), fullPage: true });
+    await primary.click();
+    await expect(page).toHaveURL(/ok=primary$/);
+    expect(errors).toEqual([]);
+  } finally { fixture("cleanup"); }
 });
