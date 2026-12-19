@@ -157,3 +157,15 @@ test("Cấu hình DNS cho admin và console", () => {
     assert.equal(schema.safeParse({ ...both, VPS_IP: "host.vn" }).success, false);
   }
 });
+
+test("worker chỉ cần cấu hình Cloudflare khi bật", () => {
+  const base = { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar" };
+  assert.equal(workerEnv.parse(base).DOMAIN_PROVIDER, "caddy");
+  const cf = { ...base, DOMAIN_PROVIDER: "cloudflare", PLATFORM_DOMAIN: "solar.vn",
+    CLOUDFLARE_ZONE_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "private" };
+  assert.ok(workerEnv.safeParse(cf).success);
+  for (const key of ["PLATFORM_DOMAIN", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_API_TOKEN"]) {
+    assert.equal(workerEnv.safeParse({ ...cf, [key]: "" }).success, false);
+  }
+  assert.equal(workerEnv.safeParse({ ...cf, CLOUDFLARE_APEX_HOSTS: "*.vn" }).success, false);
+});

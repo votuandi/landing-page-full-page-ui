@@ -123,3 +123,34 @@ Test đồng hồ giả cron giờ/notification chạy offline trong worker. `pa
 kiểm mốc nhắc, ân hạn, audit, host invalidation, gia hạn, no-op và chạy đồng thời trên Postgres;
 `DATABASE_URL` + `PLATFORM_DATABASE_URL` phải trỏ DB đã migrate/sync plans. Test rollback bằng trigger cần thêm
 `TEST_OWNER_DATABASE_URL` (app_owner); không mock Prisma đã extend. Thiếu env tương ứng thì skip và chưa tính là bằng chứng AC.
+
+## Cloudflare for SaaS
+
+Đặt `DOMAIN_PROVIDER=cloudflare` và cùng `PLATFORM_DOMAIN` trên worker, console và admin.
+Riêng worker cần `CLOUDFLARE_ZONE_ID` (32 ký tự hex) và `CLOUDFLARE_API_TOKEN` có quyền đọc, sửa
+Custom Hostnames giới hạn cho zone này. Dùng secret manager. Không đưa token vào web hay log.
+Cấu hình origin và DNS theo [hướng dẫn triển khai](../../infra/cloudflare/README.md).
+
+Worker chạy ngay, sau đó nghỉ một phút giữa các trang tối đa 100 bản ghi. Mỗi lần chỉ có một lượt.
+Chỉ đăng ký www khi TXT _solar-verify của apex khớp. Mặc định chuyển hướng apex tại nhà cung cấp DNS.
+Chỉ thêm apex chính xác vào `CLOUDFLARE_APEX_HOSTS` (phân tách bằng dấu phẩy) sau khi kiểm tra
+flattening hoặc Apex Proxying trỏ đúng đích. Xóa tên khỏi danh sách chỉ chặn cấp mới.
+[API Custom Hostnames](https://developers.cloudflare.com/api/resources/custom_hostnames/methods/create/)
+dùng HTTP DCV. Tên miền ở trạng thái chờ tới khi cả hostname và SSL đều active.
+Nếu hostname bị xóa trên Cloudflare, worker chuyển sang lỗi. Đổi primary nếu cần, gỡ cặp rồi thêm lại
+để đăng ký lại. Gỡ ở console ngừng phục vụ ngay, worker dọn theo ID ở lượt sau.
+
+Chỉ bật `CLOUDFLARE_METADATA=true` khi zone có [Custom metadata](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/).
+Khi mất phản hồi POST, worker nhận lại hostname có metadata solar_domain khớp ID Domain.
+Không có metadata và không có ID khớp thì worker dừng đồng bộ bản ghi đó, ghi ID nội bộ và thử lại
+ở vòng sau. Kiểm tra audit của zone và ID trong log trước khi dọn hostname mồ côi thủ công.
+Gỡ và chờ dọn xong trước khi đổi provider. Mặc định Caddy không gọi API Cloudflare.
+
+Trước POST, worker ghi riêng sự kiện `domain.cf.post` vào AuditLog, cần ít nhất hai kết nối
+trong pool worker. Nếu kết quả không rõ, một lần GET rỗng không giải phóng tên miền và worker
+không POST lại. Khi Cloudflare trả về metadata đúng, worker lưu ID hoặc xóa hostname đã gỡ.
+Nếu không thể đối soát tự động, giữ bản ghi cách ly. Chỉ sau khi xác nhận với Cloudflare rằng
+yêu cầu cũ đã kết thúc và không còn hostname tương ứng, người vận hành mới được ghi sự kiện
+`domain.cf.resolved` với actorType system, đúng tenantId, entity Domain và entityId của lần tạo.
+Không sửa hoặc xóa sự kiện cũ. Nếu tên miền chính ngừng hoạt động, worker chuyển sang
+`<slug>.<PLATFORM_DOMAIN>` đã xác minh trong cùng giao dịch và làm mới cache mọi host của site.

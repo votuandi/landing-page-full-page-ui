@@ -1,4 +1,4 @@
-import { listSiteDomains } from "@solar/db";
+import { cloudflareCost, listSiteDomains } from "@solar/db";
 import { change, refreshAction } from "./actions";
 import { config } from "./config";
 import { DomainNotice, SiteDomains } from "@solar/cms-ui";
@@ -10,15 +10,17 @@ export default async function Domains({ searchParams }: { searchParams: Promise<
   const { session } = await requireSession();
   const actorId = session.accountId!;
   const { repo, db } = getRuntime();
-  const [actor, sites, query] = await Promise.all([
+  const [actor, sites, query, cost] = await Promise.all([
     repo.platformAdmin.findUniqueOrThrow({ where: { id: actorId }, select: { email: true } }),
-    repo.domains.sites(actorId), searchParams,
+    repo.domains.sites(actorId), searchParams, cloudflareCost(db, actorId),
   ]);
   const selected = sites.find(site => site.siteId === query.site);
   const model = selected && await listSiteDomains(db, { ...config(), actorId, tenantId: selected.tenantId, siteId: selected.siteId });
 
   return <Shell domains email={actor.email}>
     <h1>Tên miền</h1>
+    <p className="mb-4 text-sm text-fg-muted">Cloudflare toàn nền tảng · {cost.count} tên miền · Ước tính{" "}
+      <strong className="text-fg">{cost.usd.toLocaleString("vi-VN", { minimumFractionDigits: 2 })} USD/tháng</strong></p>
     <form action="/ten-mien" className="panel mb-6 flex flex-col gap-3 sm:flex-row sm:items-end">
       <label className="field min-w-0 flex-1">Chọn site
         <select name="site" required defaultValue={selected?.siteId ?? ""}

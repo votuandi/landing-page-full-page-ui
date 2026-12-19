@@ -20,7 +20,7 @@ export async function change(siteId: string, form: FormData) {
   if (!selected) redirect("/ten-mien?error=missing");
   const url = "/ten-mien?site=" + encodeURIComponent(siteId);
   const operation = form.get("operation");
-  if (operation !== "add" && operation !== "check" && operation !== "primary") redirect(url + "&error=invalid");
+  if (operation !== "add" && operation !== "check" && operation !== "primary" && operation !== "remove") redirect(url + "&error=invalid");
   try {
     await changeSiteDomain(db, { ...config(), tenantId: selected.tenantId, siteId, actorId },
       operation === "add" ? { operation, hostname: String(form.get("hostname") ?? "") }

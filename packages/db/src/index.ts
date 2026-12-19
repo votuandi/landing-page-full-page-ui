@@ -9,7 +9,7 @@ export { saveDraft, publishPage, restorePageVersion, restoreSnapshotSchema, Revi
 export type { DraftInput, PublishInput, RestoreInput } from "./publish.ts";
 export { createPreviewToken, consumePreviewToken } from "./preview.ts";
 export { redeemGhostGrant, isGhostSessionActive } from "./ghost.ts";
-export { forTenant, forPlatform } from "./repository.ts";
+export { forTenant, forPlatform, cloudflareCost } from "./repository.ts";
 export { migrateSectionRow } from "./sectionContent.ts";
 export { createLead, listLeads, updateLead, deleteLead, resendLead, latestLeadAt, leadWeeklySources } from "./leads.ts";
 export type { LeadInput, LeadFilters, LeadPatch, LeadActor, InboxLead } from "./leads.ts";

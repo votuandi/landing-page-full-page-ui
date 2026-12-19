@@ -67,10 +67,10 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   đã bật Apex Proxying. Origin chỉ nhận traffic từ Cloudflare (Authenticated Origin Pulls hoặc danh sách IP), SNI/TLS tới origin
   cấu hình đúng.
 - **AC**:
-  - [ ] Thêm/xóa tên miền đồng bộ hai chiều với Cloudflare.
+  - [x] Thêm/xóa tên miền đồng bộ hai chiều với Cloudflare. Mock API trong worker/cloudflare.test.ts, cloudflare.int.test.ts và console.spec.ts (gỡ cặp).
   - [ ] Thử thật với 1 tên miền `www` và 1 apex (DNS Cloudflare) trên staging: HTTPS hợp lệ.
-  - [ ] Gọi thẳng IP origin với Host của khách → bị từ chối.
-  - [ ] Cùng codebase chạy được cả hai provider (test với mock API).
+  - [x] Gọi thẳng IP origin với Host của khách → bị từ chối. infra/cloudflare/smoke.sh trả 403 khi thiếu chứng chỉ client cho www và apex local.
+  - [x] Cùng codebase chạy được cả hai provider (test với mock API). cloudflare.test.ts và env.test.ts kiểm Caddy mặc định, HTTP DCV và cấu hình worker.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
 ### E9-S04 · Tên miền chính, www và chuyển hướng

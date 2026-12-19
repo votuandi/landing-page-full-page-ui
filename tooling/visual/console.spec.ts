@@ -7,7 +7,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "dnsError" | "activate") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -147,6 +147,18 @@ test("console: form mở sẵn không thể thêm admin khi phiên không còn �
   }
 });
 
+async function openDomains(page: Page, site: string) {
+  await login(page, email, password);
+  const secret = await page.getByLabel("Khóa thiết lập").inputValue();
+  await page.getByLabel("Mã xác thực").fill(totp(secret));
+  await page.getByRole("button", { name: "Xác nhận" }).press("Enter");
+  await expect(page).toHaveURL(/:3002\/$/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "Tên miền", exact: true }).click();
+  await page.getByLabel("Chọn site").selectOption(site);
+  await page.getByRole("button", { name: "Xem tên miền" }).click();
+}
+
 test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính khi active", async ({ page }, info) => {
   const errors: Error[] = [];
   page.on("pageerror", error => errors.push(error));
@@ -157,15 +169,7 @@ test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính 
   fixture("create");
   try {
     const site = fixture("domains");
-    await login(page, email, password);
-    const secret = await page.getByLabel("Khóa thiết lập").inputValue();
-    await page.getByLabel("Mã xác thực").fill(totp(secret));
-    await page.getByRole("button", { name: "Xác nhận" }).press("Enter");
-    await expect(page).toHaveURL(/:3002\/$/);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole("link", { name: "Tên miền", exact: true }).click();
-    await page.getByLabel("Chọn site").selectOption(site);
-    await page.getByRole("button", { name: "Xem tên miền" }).click();
+    await openDomains(page, site);
     const host = id + ".test";
     await page.locator('input[name="hostname"]').fill("https://www." + host + "/");
     await page.getByRole("button", { name: "Thêm tên miền" }).click();
@@ -198,5 +202,30 @@ test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính 
     await primary.click();
     await expect(page).toHaveURL(/ok=primary$/);
     expect(errors).toEqual([]);
+  } finally { fixture("cleanup"); }
+});
+
+test("console: Gỡ cặp Cloudflare và xem chi phí", async ({ page }, info) => {
+  fixture("create");
+  try {
+    const site = fixture("cloudflare");
+    await openDomains(page, site);
+    await expect(page.getByText(/Cloudflare toàn nền tảng/)).toContainText(/\d+ tên miền.*USD\/tháng/);
+    const host = id + ".test";
+    const apex = page.getByRole("article", { name: host, exact: true });
+    await apex.getByText("Gỡ cặp tên miền", { exact: true }).press("Enter");
+    await expect(apex).toContainText("www." + host);
+    const confirm = apex.getByRole("button", { name: "Xác nhận gỡ" });
+    await expect(confirm).toBeVisible();
+    await page.screenshot({ path: info.outputPath("cloudflare.png"), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: info.outputPath("cloudflare-mobile.png"), fullPage: true });
+    await confirm.press("Enter");
+    await expect(page).toHaveURL(/ok=remove$/);
+    await page.reload();
+    for (const name of [host, "www." + host]) {
+      await expect(page.getByRole("article", { name, exact: true })).toContainText("Đã gỡ");
+    }
   } finally { fixture("cleanup"); }
 });
