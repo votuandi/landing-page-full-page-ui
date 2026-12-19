@@ -48,7 +48,7 @@ export const webEnv = z.object({ ...common, ...preview,
 }).superRefine((env, ctx) => {
   if (env.MULTI_TENANT === "1" && !env.DATABASE_URL) ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "bắt buộc khi MULTI_TENANT=1" });
 });
-export const workerEnv = z.object({ ...common,
+export const workerEnv = z.object({ ...common, ...dns, PLATFORM_DOMAIN: optional(domain),
   FFMPEG_PATH: path, FFPROBE_PATH: path,
   MEDIA_REQUIRE_FFMPEG: optional(z.enum(["0", "1"], { error: "chỉ nhận 0 hoặc 1" })),
   PLATFORM_DATABASE_URL: database("app_platform"), REVALIDATE_SECRET: optional(text), WEB_REVALIDATE_URLS: httpList,

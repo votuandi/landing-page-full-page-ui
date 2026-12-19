@@ -147,9 +147,9 @@ test("index không import node:crypto", () => {
   }
 });
 
-test("Cấu hình DNS cho admin và console", () => {
+test("Cấu hình DNS cho admin, console và worker", () => {
   const both = { ...admin, PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", CONSOLE_SESSION_SECRET: "b".repeat(32) };
-  for (const schema of [adminEnv, consoleEnv]) {
+  for (const schema of [adminEnv, consoleEnv, workerEnv]) {
     assert.equal(schema.parse(both).DOMAIN_PROVIDER, "caddy");
     assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "" }).DOMAIN_PROVIDER, "caddy");
     assert.equal(schema.parse({ ...both, DOMAIN_PROVIDER: "cloudflare", VPS_IP: "192.0.2.1" }).VPS_IP, "192.0.2.1");

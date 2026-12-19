@@ -51,3 +51,4 @@ export type { CreateLandingPageInput, SavePageSettingsInput } from "./landingPag
 export { abTestSchema, parseAbTest, saveAbTest, recordAbView, runningAbTest, abTestStats } from "./abTests.ts";
 export type { AbTest, SaveAbTestInput } from "./abTests.ts";
 export { SiteDomainError, changeSiteDomain, listSiteDomains } from "./siteDomains.ts";
+export type DomainVerification = ReturnType<typeof import("./domainVerification.ts").domainVerification>;

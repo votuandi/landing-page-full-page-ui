@@ -1,3 +1,4 @@
+import { domainVerification } from "./domainVerification.ts";
 import { platformAdmins } from "./platformAdmins.ts";
 import { collectRefs, collectionSchemas, migrateSectionData, sectionRegistry } from "@solar/sections";
 import type { Prisma } from "../generated/client.ts";
@@ -178,6 +179,7 @@ function platformRepository(db: PlatformDb) {
   const client = platformClient(db);
   return {
     domains: {
+      verification: (platform: string) => domainVerification(db, platform),
       sites: (actorId: string) => client.$transaction(async tx => {
         await tx.auditLog.create({ data: { actorType: "platform_admin", actorId, action: "domain.sites", entity: "Site" } });
         const sites = await tx.site.findMany({ select: { id: true, name: true, tenantId: true, tenant: { select: { slug: true } } }, orderBy: { name: "asc" } });

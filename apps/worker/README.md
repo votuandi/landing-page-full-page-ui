@@ -123,3 +123,15 @@ Test đồng hồ giả cron giờ/notification chạy offline trong worker. `pa
 kiểm mốc nhắc, ân hạn, audit, host invalidation, gia hạn, no-op và chạy đồng thời trên Postgres;
 `DATABASE_URL` + `PLATFORM_DATABASE_URL` phải trỏ DB đã migrate/sync plans. Test rollback bằng trigger cần thêm
 `TEST_OWNER_DATABASE_URL` (app_owner); không mock Prisma đã extend. Thiếu env tương ứng thì skip và chưa tính là bằng chứng AC.
+
+### Xác minh tên miền Caddy
+
+Đặt `PLATFORM_DOMAIN`, `VPS_IP` và `DOMAIN_PROVIDER=caddy` đồng bộ với console. Giữ
+`worker:4000` trong mạng Docker riêng, không publish cổng. Caddy gọi
+`GET /domains/allow?domain=...`. Worker nhớ các lần từ chối 60 giây, xóa khi xác minh
+và kiểm DB trước mỗi lần cho phép để không cấp theo quyền cũ sau khi gỡ miền.
+
+Worker kiểm TXT và A của apex hoặc CNAME của www mỗi phút trong giờ đầu, sau đó mỗi
+30 phút trong 72 giờ. Nút kiểm tra ngay được xử lý ở lượt quét tiếp theo. Khi DNS đúng,
+worker gọi HTTPS `/api/health` tại IPv4 VPS với SNI của miền khách. Sau bắt tay thành công,
+trạng thái chuyển sang active kể cả khi HTTP trả 404. Lỗi TLS giữ verified để thử lại.
