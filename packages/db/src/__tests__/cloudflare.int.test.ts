@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { createDb, createPlatformDb } from "../client.ts";
+import { forPlatform } from "../repository.ts";
+import { changeSiteDomain } from "../siteDomains.ts";
+import { cloudflareCost } from "../index.ts";
+
+test("Cloudflare removal is scoped, primary protected and tombstones retry", { skip: !process.env.DATABASE_URL }, async t => {
+  const db = createDb({ pool: 2 }), ops = createPlatformDb({ pool: 2 });
+  const tenantId = randomUUID(), siteId = randomUUID(), actorId = randomUUID(), hostname = tenantId + ".vn";
+  const scope = { tenantId, siteId, actorId, platformDomain: "solar.vn", provider: "cloudflare" as const };
+  t.after(async () => {
+    await ops.tenant.deleteMany({ where: { id: tenantId } });
+    await Promise.all([db.$disconnect(), ops.$disconnect()]);
+  });
+  await ops.tenant.create({ data: { id: tenantId, slug: tenantId, name: "[DỮ LIỆU MẪU]", planId: "basic", status: "active" } });
+  await ops.site.create({ data: { id: siteId, tenantId, name: "[DỮ LIỆU MẪU]", themeId: "t15" } });
+  await changeSiteDomain(ops, scope, { operation: "add", hostname });
+  const where = { tenantId, siteId };
+  const apex = await ops.domain.findUniqueOrThrow({ where: { hostname } });
+  const remove = { operation: "remove", domainId: apex.id } as const;
+  await assert.rejects(changeSiteDomain(db, scope, remove));
+  await assert.rejects(changeSiteDomain(ops, { ...scope, tenantId: randomUUID() }, remove));
+  const www = { hostname: "www." + hostname };
+  await ops.domain.update({ where: www, data: { isPrimary: true, status: "active" } });
+  await assert.rejects(changeSiteDomain(ops, scope, remove));
+  await ops.domain.update({ where: www, data: { isPrimary: false } });
+  const cf = forPlatform(ops).cloudflare;
+  const candidates = (await cf.page("solar.vn")).filter(row => row.tenantId === tenantId);
+  assert.equal(candidates.length, 2);
+  await ops.tenant.update({ where: { id: tenantId }, data: { featureOverrides: { customDomain: { on: false, reason: "Khóa tính năng" } } } });
+  await cf.sync(candidates[0]!, async () => assert.fail("entitlement disabled"));
+  await ops.tenant.update({ where: { id: tenantId }, data: { featureOverrides: {} } });
+  const before = await cloudflareCost(ops, actorId);
+  const saved = { status: "active" as const, cfHostnameId: randomUUID() };
+  await cf.sync(candidates[0]!, async () => saved);
+  assert.equal((await cloudflareCost(ops, actorId)).count, before.count + 1);
+  await changeSiteDomain(ops, scope, remove);
+  await assert.rejects(changeSiteDomain(ops, scope, remove));
+  await cf.sync(candidates[1]!, async () => assert.fail("stale candidate"));
+  assert.equal(await ops.domain.count({ where: { ...where, status: "removed" } }), 2);
+  const removed = (await cf.page("solar.vn")).filter(row => row.tenantId === tenantId);
+  await assert.rejects(cf.sync(removed[0]!, async () => { throw new Error("retry"); }));
+  for (const item of removed) await cf.sync(item, async () => ({ status: "removed", cfHostnameId: null }));
+  assert.equal(await ops.domain.count({ where }), 0);
+  const sample = (i: number) => ({ ...where, hostname: i + "." + hostname,
+    verificationToken: randomUUID(), sslProvider: "cloudflare" as const, cfHostnameId: randomUUID() });
+  await ops.domain.createMany({ data: Array.from({ length: 100 }, (_, i) => sample(i)) });
+  assert.equal((await cloudflareCost(ops, actorId)).usd, before.count / 10);
+  await ops.domain.create({ data: sample(100) });
+  const cost = await cloudflareCost(ops, actorId);
+  assert.equal(cost.usd, (before.count + 1) / 10);
+});

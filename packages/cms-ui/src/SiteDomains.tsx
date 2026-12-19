@@ -12,7 +12,7 @@ type Props = {
   platformDomain: string; provider: Provider; vpsIp?: string | undefined;
   canManage: boolean; consoleMode: boolean; action: (data: FormData) => void | Promise<void>; refreshAction: () => void | Promise<void>;
 };
-const success = { add: "Đã thêm tên miền.", check: "Đã gửi yêu cầu kiểm tra DNS.", primary: "Đã đổi tên miền chính." };
+const success = { remove: "Đã gỡ cặp tên miền.", add: "Đã thêm tên miền.", check: "Đã gửi yêu cầu kiểm tra DNS.", primary: "Đã đổi tên miền chính." };
 const errors = {
   invalid: "Tên miền không hợp lệ. Hãy nhập tên miền riêng, không kèm đường dẫn.",
   duplicate: "Tên miền này đã được sử dụng.", limit: "Bạn đã đạt giới hạn tên miền của gói.",
@@ -58,13 +58,15 @@ function CopyValue({ value, label, type }: { value: string; label: string; type:
 function DnsGuide({ row, platformDomain, vpsIp }: { row: Row } & Pick<Props, "platformDomain" | "vpsIp">) {
   const apex = row.hostname.replace(/^www\./, "");
   const target = "sites." + platformDomain;
-  const address = row.sslProvider === "caddy" && vpsIp;
-  const records = [["CNAME", "www", target], [address ? "A" : "ALIAS", "@", address || target],
+  const cloudflare = row.sslProvider === "cloudflare";
+  const records = [["CNAME", "www", target],
+    ...cloudflare ? [] : [[vpsIp ? "A" : "ALIAS", "@", vpsIp || target] as const],
     ["TXT", "_solar-verify." + apex, row.verificationToken!]] as const;
   return <details className="border-t border-line/20 text-sm">
     <summary className="cursor-pointer py-3 font-semibold">Hướng dẫn trỏ DNS</summary>
-    <p>Thêm ba bản ghi tại nơi quản lý DNS của <strong translate="no" className="break-all">{apex}</strong>. Nếu hệ thống tự nối tên miền, chỉ nhập _solar-verify ở ô tên của bản ghi TXT.</p>
-    {!address && <p className="mt-2">Nếu không có ALIAS, dùng CNAME tại @ khi nhà cung cấp hỗ trợ CNAME flattening.</p>}
+    <p>Thêm các bản ghi dưới đây tại nơi quản lý DNS của <strong translate="no" className="break-all">{apex}</strong>. Nếu hệ thống tự nối tên miền, chỉ nhập _solar-verify ở ô tên của bản ghi TXT.</p>
+    {cloudflare ? <p className="mt-2">Dùng www làm tên miền chính. Tại nhà cung cấp, thiết lập chuyển hướng tên miền gốc sang www.
+      Chỉ trỏ trực tiếp tên miền gốc khi nền tảng đã bật hỗ trợ và DNS có CNAME flattening hoặc Apex Proxying.</p> : !vpsIp && <p className="mt-2">Nếu không có ALIAS, dùng CNAME tại @ khi nhà cung cấp hỗ trợ CNAME flattening.</p>}
     <ul className="my-3 divide-y divide-line/20 rounded-card bg-bg px-3">
       {records.map(([type, name, value]) => <li key={type} className="grid items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)]">
         <strong translate="no">{type}</strong>
@@ -84,6 +86,10 @@ function DnsGuide({ row, platformDomain, vpsIp }: { row: Row } & Pick<Props, "pl
       <a href={url} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">{name}</a> — {hint}
     </li>)}</ul>
   </details>;
+}
+
+function removable(item: Row) {
+  return !item.platform && !item.isPrimary && item.status !== "removed" && item.sslProvider === "cloudflare";
 }
 
 export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp, canManage, consoleMode, action, refreshAction }: Props) {
@@ -113,6 +119,8 @@ export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp,
     </div>
     {rows.map(row => {
       const custom = !row.platform && row.status !== "removed";
+      const canRemove = manage && consoleMode && removable(row) && !row.hostname.startsWith("www.")
+        && rows.some(item => item.hostname === "www." + row.hostname && removable(item));
       const recommended = row.sslProvider === "cloudflare" ? row.hostname.startsWith("www.") : !row.hostname.startsWith("www.");
       return <article key={row.id} aria-label={row.hostname} className="min-w-0 space-y-3 rounded-card border border-line/20 bg-bg-elevated p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -130,6 +138,15 @@ export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp,
             {custom && <button type="submit" name="operation" value="check" className={secondary}>Kiểm tra ngay</button>}
             {consoleMode && !row.isPrimary && <button type="submit" name="operation" value="primary" disabled={row.status !== "active"} className={secondary}>Đặt làm tên miền chính</button>}
           </form>}
+        {canRemove && <details className="border-t border-line/20">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-danger hover:underline">Gỡ cặp tên miền</summary>
+          <form action={action} className="space-y-3">
+            <input type="hidden" name="domainId" value={row.id} />
+            <p className="text-sm">Site sẽ ngừng phục vụ cả <strong translate="no" className="break-all">{row.hostname}</strong> và{" "}
+              <strong translate="no" className="break-all">www.{row.hostname}</strong> ngay khi xác nhận.</p>
+            <button type="submit" name="operation" value="remove" className={secondary + " text-danger"}>Xác nhận gỡ</button>
+          </form>
+        </details>}
       </article>;
     })}
   </div>;

@@ -104,3 +104,19 @@ for (const status of ["error", "active"] as const) test(`recheck ${status} witho
     assert.equal(refreshed.mock.callCount(), 1);
   } finally { view.unmount(); }
 });
+
+test("Cloudflare defaults to www, only console can remove a non-primary pair", () => {
+  const pair = ["client.vn", "www.client.vn"].map(hostname => ({ ...row, id: hostname, hostname, sslProvider: "cloudflare" as const }));
+  const html = renderToStaticMarkup(<SiteDomains {...props} rows={pair} vpsIp="192.0.2.1" />);
+  assert.match(html, /chuyển hướng/);
+  assert.match(html, /Apex Proxying/);
+  assert.doesNotMatch(html, /ALIAS|192.0.2.1/);
+  assert.equal(html.match(/value="remove"/g)?.length, 1);
+  for (const change of [{ consoleMode: false }, { canManage: false }, { rows: [row] },
+    { rows: [pair[0]!] }, { enabled: false },
+    ...[{ platform: true }, { status: "removed" as const }, { sslProvider: "caddy" as const }]
+      .map(change => ({ rows: [pair[0]!, { ...pair[1]!, ...change }] })),
+    ...pair.map(primary => ({ rows: pair.map(item => ({ ...item, isPrimary: item === primary })) }))]) {
+    assert.doesNotMatch(renderToStaticMarkup(<SiteDomains {...props} rows={pair} {...change} />), /value="remove"/);
+  }
+});

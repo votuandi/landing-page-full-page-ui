@@ -22,7 +22,7 @@ type Scope = {
   tenantId: string; siteId: string; actorId: string | null; ghostGrantId?: string | null;
   platformDomain: string; provider: "caddy" | "cloudflare";
 };
-type Command = { operation: "add"; hostname: string } | { operation: "check" | "primary"; domainId: string };
+type Command = { operation: "add"; hostname: string } | { operation: "check" | "primary" | "remove"; domainId: string };
 const platformHost = (host: string, platform: string) =>
   host === platform || host.endsWith("." + platform) || host === "localhost" || host.endsWith(".localhost");
 
@@ -88,7 +88,13 @@ export async function changeSiteDomain(db: Db | PlatformDb, scope: Scope, comman
         if (!domain || domain.status === "removed") throw new SiteDomainError("missing");
         hostname = domain.hostname;
         const where = { tenantId, siteId, id: domain.id };
-        if (command.operation === "check" && !domain.platform) {
+        if (command.operation === "remove" && isPlatformDb(db) && !domain.platform && domain.sslProvider === "cloudflare") {
+          const apex = hostname.replace(/^www\./, "");
+          const removed = await tx.domain.updateMany({ where: { tenantId, siteId, sslProvider: "cloudflare",
+            hostname: { in: [apex, "www." + apex] }, verificationToken: domain.verificationToken!, isPrimary: false,
+            status: { not: "removed" } }, data: { status: "removed", checkRequestedAt: null } });
+          if (removed.count !== 2) throw new SiteDomainError("invalid");
+        } else if (command.operation === "check" && !domain.platform) {
           const result = await tx.domain.updateMany({ where: { ...where, status: { not: "removed" } }, data: { checkRequestedAt: new Date() } });
           if (!result.count) throw new SiteDomainError("missing");
         } else if (command.operation === "primary" && isPlatformDb(db)) {

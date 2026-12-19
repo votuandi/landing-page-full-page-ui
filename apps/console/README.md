@@ -32,6 +32,8 @@ Chỉ cho phép reverse proxy tin cậy truy cập cổng 3000 của container. 
 
 Vào **Tên miền**, chọn site rồi bấm **Xem tên miền**. Nhập tên miền do khách đứng tên. Tên miền gốc và `www` dùng chung mã xác minh, tính một suất. Tên miền nền tảng được giữ lại và không tính vào hạn mức. Chỉ tên miền `active` mới đặt làm chính được.
 
-Đặt `DOMAIN_PROVIDER=caddy` và `VPS_IP` là IPv4 công khai của máy chủ trong cả console và admin. Nếu thiếu IP, giao diện hướng dẫn dùng ALIAS hoặc CNAME flattening. Chọn `DOMAIN_PROVIDER=cloudflare` để đề xuất `www` làm chính. Tích hợp API Cloudflare thuộc E9-S03.
+Đặt `DOMAIN_PROVIDER=caddy` và `VPS_IP` là IPv4 công khai của máy chủ trong cả console và admin. Nếu thiếu IP, giao diện hướng dẫn dùng ALIAS hoặc CNAME flattening. Chọn `DOMAIN_PROVIDER=cloudflare` để đề xuất `www` làm chính. Mặc định chuyển hướng tên miền gốc sang `www` tại nhà cung cấp. Xem [cấu hình origin](../../infra/cloudflare/README.md) và [cấu hình worker](../worker/README.md).
+
+Trang Tên miền ước tính phí Cloudflare theo số ID hostname riêng biệt trên toàn nền tảng. 100 tên miền đầu miễn phí, mỗi tên miền tiếp theo khoảng 0,10 USD/tháng. Cặp đang chờ xóa vẫn được tính khi còn ID. Để gỡ, chọn **Gỡ cặp tên miền** tại tên miền gốc rồi xác nhận. Nếu một trong hai tên miền là chính, hãy đổi tên miền chính trước. Site ngừng phục vụ cả cặp ngay sau xác nhận. Chờ worker xóa trên Cloudflare trước khi thêm lại.
 
 **Kiểm tra ngay** ghi yêu cầu vào `checkRequestedAt`. Job E9-S02 sẽ đọc yêu cầu, xác minh DNS và cập nhật trạng thái. Trong lúc chờ, giao diện tự tải lại trạng thái. Thêm tên miền và gửi yêu cầu kiểm tra đều không tự kích hoạt TLS.
