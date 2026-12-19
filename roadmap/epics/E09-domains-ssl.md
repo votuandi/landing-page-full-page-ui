@@ -57,6 +57,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   - [x] Tên miền đã gỡ (cert vẫn còn hạn) → 404 trong ≤ 60 s; gán lại cho tenant khác bắt buộc xác minh token mới.
 - **Bằng chứng local** qua `bash infra/vps/smoke.sh` trên hai mạng Docker cô lập với Caddy và Pebble. TLS của pending và unknown bị từ chối, chỉ có một đơn ACME cho verified. Lần đo 5.301 ms, đường dẫn allow qua HTTPS trả 404 và IP trực tiếp không mở cổng 4000. GET / sau khi upstream giả lập gỡ miền trả 404 với cert còn hạn.
 - **Kiểm tra riêng** trong `domains.test.ts` và `domainVerification.int.test.ts` xác nhận chuyển active, bỏ kết quả cũ và đổi token giữa tenant. `proxy.test.ts` và `resolver.test.ts` kiểm 404 và giới hạn 60 giây khi mất pub/sub. Chưa đo trên VPS với CA công cộng.
+- **Sau review** kiểm tranh chấp DELETE với ask, hai worker cùng ghi, audit scan và DNS thay đổi trong handshake. Lượt kiểm sau vẫn đúng giây 60. Thử riêng với PostgreSQL, proxy thật và Caddy qua socket nội bộ, GET / từ 200 trước release sang 404 tại 59,284 giây sau release khi không gửi invalidation.
 - Phụ thuộc: S01 · Agent: Codex (review Claude adversarial) · Cỡ: M
 
 ### E9-S03 · Cloudflare for SaaS (Custom Hostnames)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dnsMatches, due, probeOptions, scanDomains } from "../domains.ts";
+import { dnsMatches, due, probeOptions, startDomainChecks } from "../domains.ts";
 
 test("automatic windows and manual request", () => {
   const hour = 3600000;
@@ -35,15 +35,109 @@ test("TXT chunks, old tokens and mixed targets", async () => {
   assert.equal(opts.rejectUnauthorized, true);
 });
 
-test("worker invalidates a miss before probing and only activates after TLS success", async () => {
-  const config = { platform: "solar.vn", ip: "192.0.2.1" };
-  const now = new Date();
-  const row = { id: "id", siteId: "site", tenantId: "tenant", hostname: "example.org", status: "pending" as const, verificationToken: "token",
+const config = { platform: "solar.vn", ip: "192.0.2.1" };
+const now = new Date();
+const row = { id: "id", siteId: "site", tenantId: "tenant", hostname: "example.org", status: "pending" as const, verificationToken: "token",
     sslProvider: "caddy" as const, lastCheckedAt: null, checkRequestedAt: null, createdAt: now, updatedAt: now,
     cfHostnameId: null, verifiedAt: null, isPrimary: false };
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test("DNS change during a 5s handshake returns to pending and retries at second 60", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: now.getTime() });
+  const states: string[] = [];
+  const checks: number[] = [];
+  let lastCheckedAt: Date | null = null;
+  const cron = startDomainChecks({
+    scan: async () => ({ after: undefined, rows: [{ ...row, lastCheckedAt }] }),
+    transition: async (snapshot, status, checkedAt = new Date()) => {
+      states.push(status);
+      lastCheckedAt = checkedAt;
+      return { ...snapshot, status, lastCheckedAt };
+    },
+  }, config, () => {}, async () => {
+    checks.push(Date.now() - now.getTime());
+    return checks.length === 1;
+  }, async () => {
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    return true;
+  });
+  try {
+    await flush();
+    t.mock.timers.tick(5000); await flush();
+    assert.deepEqual(states, ["verified", "pending"]);
+    t.mock.timers.tick(55000); await flush();
+    assert.deepEqual(checks, [0, 5000, 60000]);
+  } finally { await cron.stop(); }
+});
+
+test("slow probes do not delay pending DNS checks, scans never overlap and stop clears queued probes", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: now.getTime() });
+  const probes = Array.from({ length: 10 }, (_, i) => ({ ...row, id: String(i), hostname: i + ".example.org" }));
+  let scans = 0, checks = 0, started = 0, release!: () => void;
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  let lastCheckedAt: Date | null = null;
+  const cron = startDomainChecks({
+    scan: async () => {
+      scans++;
+      if (scans === 1) await new Promise(resolve => setTimeout(resolve, 1000));
+      if (scans === 3) await slow;
+      return { after: undefined, rows: [{ ...row, lastCheckedAt }, ...(scans === 1 ? probes : [])] };
+    },
+    transition: async (snapshot, status, checkedAt = new Date()) => {
+      if (snapshot.id === row.id) lastCheckedAt = checkedAt;
+      return { ...snapshot, status };
+    },
+  }, config, () => {}, async ({ hostname }) => {
+    if (hostname === row.hostname) { checks++; return false; }
+    return true;
+  }, async () => { started++; await slow; return false; });
+  try {
+    await flush();
+    t.mock.timers.tick(1000); await flush();
+    assert.equal(checks, 1);
+    assert.equal(started, 5);
+    t.mock.timers.tick(59000); await flush();
+    assert.equal(scans, 2);
+    assert.equal(checks, 2);
+    t.mock.timers.tick(60000); await flush();
+    t.mock.timers.tick(60000); await flush();
+    assert.equal(scans, 3);
+  } finally {
+    const stopping = cron.stop();
+    release();
+    await stopping;
+  }
+  assert.equal(started, 5);
+});
+
+test("queued probes use freed slots and stop aborts and waits for in-flight probes", async () => {
+  const rows = Array.from({ length: 7 }, (_, i) => ({ ...row, id: String(i), hostname: i + ".example.org" }));
+  let started = 0, aborted = 0, release!: () => void;
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  const cron = startDomainChecks({
+    scan: async () => ({ after: undefined, rows }),
+    transition: async (snapshot, status) => ({ ...snapshot, status }),
+  }, config, () => {}, async () => true, async (_, __, signal) => {
+    if (++started <= 2) return false;
+    signal.addEventListener("abort", () => { aborted++; });
+    await slow;
+    return false;
+  });
+  await flush();
+  let stopped = false;
+  const stopping = cron.stop().then(() => { stopped = true; });
+  await flush();
+  assert.equal(started, 7);
+  assert.equal(aborted, 5);
+  assert.equal(stopped, false);
+  release();
+  await stopping;
+});
+
+test("worker invalidates a miss before probing and only activates after TLS success", async () => {
   for (const outcome of ["stale", "timeout", "success"]) {
     const events: string[] = [];
-    await scanDomains({
+    const cron = startDomainChecks({
       scan: async () => ({ after: undefined, rows: [row, { ...row, hostname: "a.solar.vn" }, { ...row, hostname: "a.localhost" }] }),
       transition: async (snapshot, status) => {
         events.push(status);
@@ -53,6 +147,8 @@ test("worker invalidates a miss before probing and only activates after TLS succ
       events.push(host + " " + ip);
       return outcome === "success";
     });
+    await flush();
+    await cron.stop();
     const verified = ["verified", "invalidate example.org", "example.org 192.0.2.1"];
     assert.deepEqual(events, outcome === "stale" ? ["verified"] : outcome === "timeout" ? verified : [...verified, "active"]);
   }

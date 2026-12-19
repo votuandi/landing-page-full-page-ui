@@ -4,6 +4,7 @@ import test from "node:test";
 import { createPlatformDb } from "../client.ts";
 import { forPlatform } from "../repository.ts";
 import { changeSiteDomain } from "../siteDomains.ts";
+import { tenantTransaction } from "../tenantTransaction.ts";
 
 test("Caddy grants only current assignments and drops stale job results", { skip: !process.env.DATABASE_URL }, async t => {
   const db = createPlatformDb({ pool: 2 }), tenantId = randomUUID(), other = randomUUID();
@@ -27,7 +28,15 @@ test("Caddy grants only current assignments and drops stale job results", { skip
   const row = await read();
   assert.equal(await repo.allow(hostname), false);
   assert.ok((await repo.scan()).rows.some(d => d.hostname === hostname));
-  const verified = await repo.transition(row, "verified");
+  await t.test("scan audits the tenant batch without tokens", async () => {
+    const logs = await db.auditLog.findMany({ where: { tenantId, action: "domain.scan", actorType: "system" } });
+    assert.equal(logs.length, 1);
+    assert.ok(!JSON.stringify(logs).includes(row.verificationToken));
+  });
+  const workers = await Promise.all([repo.transition(row, "verified"), repo.transition(row, "verified")]);
+  assert.equal(workers.filter(Boolean).length, 1, "only one worker can claim the snapshot");
+  assert.equal(await db.auditLog.count({ where: { tenantId, action: "domain.verified" } }), 1);
+  const verified = workers.find(Boolean);
   assert.ok(verified?.verifiedAt);
   assert.equal(await repo.allow(hostname), true);
   assert.equal(await repo.allow("www." + hostname), false);
@@ -55,4 +64,25 @@ test("Caddy grants only current assignments and drops stale job results", { skip
   const audit = await db.auditLog.findMany({ where: { tenantId } });
   assert.ok(audit.some(item => item.action === "domain.release"));
   assert.ok(!JSON.stringify(audit).includes(row.verificationToken));
+
+  await t.test("allow waits for an uncommitted release and denies the deleted assignment", async () => {
+    assert.ok(await repo.transition(next, "verified"));
+    let decision!: Promise<boolean>;
+    await tenantTransaction(db, other, async tx => {
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      await tx.domain.deleteMany({ where: { tenantId: other, verificationToken: next.verificationToken } });
+      let settled = false;
+      decision = repo.allow(hostname).finally(() => { settled = true; });
+      for (let attempt = 0; attempt < 100 && !settled; attempt++) {
+        await tx.$queryRaw`SELECT pg_catalog.pg_stat_clear_snapshot()::text`;
+        const [result] = await tx.$queryRaw<{ blocked: boolean }[]>`SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_stat_activity a WHERE ${pid} = ANY(pg_catalog.pg_blocking_pids(a.pid))) AS blocked`;
+        if (result.blocked) return;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      assert.ok(settled, "allow did not reach the contested row");
+    });
+    assert.equal(await decision, false);
+    assert.equal(await db.auditLog.count({ where: { tenantId: other, action: "domain.allow" } }), 0);
+  });
 });

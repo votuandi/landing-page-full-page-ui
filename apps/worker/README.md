@@ -133,5 +133,8 @@ và kiểm DB trước mỗi lần cho phép để không cấp theo quyền cũ
 
 Worker kiểm TXT và A của apex hoặc CNAME của www mỗi phút trong giờ đầu, sau đó mỗi
 30 phút trong 72 giờ. Nút kiểm tra ngay được xử lý ở lượt quét tiếp theo. Khi DNS đúng,
-worker gọi HTTPS `/api/health` tại IPv4 VPS với SNI của miền khách. Sau bắt tay thành công,
-trạng thái chuyển sang active kể cả khi HTTP trả 404. Lỗi TLS giữ verified để thử lại.
+worker gọi HTTPS `/api/health` tại IPv4 VPS với SNI của miền khách. Tối đa 5 lần thử TLS
+chạy song song, độc lập với lượt quét DNS. Lượt quét kế tiếp tính từ lúc bắt đầu lượt trước
+và luôn chờ lượt trước kết thúc. Sau bắt tay thành công, worker kiểm lại TXT và đích DNS.
+Nếu vẫn đúng, miền chuyển sang active kể cả khi HTTP trả 404. Nếu kiểm DNS thất bại,
+miền trở về pending. Lỗi TLS giữ verified để thử lại.

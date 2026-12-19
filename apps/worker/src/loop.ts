@@ -51,13 +51,14 @@ export function startWorker({ intervalMs = 1_000, ...options }: RunOptions & { i
   return { async stop() { stopped = true; clearTimeout(timer); await running; } };
 }
 
-/** Run now, then wait after completion: slow scans never overlap and failures do not stop the schedule. */
-export function every(ms: number, task: () => Promise<unknown>) {
+/** Run now, then schedule from completion or start, always without overlap. */
+export function every(ms: number, task: (started: number) => Promise<unknown>, from: "completion" | "start" = "completion") {
   let stopped = false, timer: NodeJS.Timeout | undefined;
   let running: Promise<unknown> = Promise.resolve();
   const tick = () => {
-    running = Promise.resolve().then(task).catch(error => { console.error("[worker] cron lỗi", error); })
-      .then(() => { if (!stopped) timer = setTimeout(tick, ms); });
+    const started = Date.now();
+    running = Promise.resolve().then(() => task(started)).catch(error => { console.error("[worker] cron lỗi", error); })
+      .then(() => { if (!stopped) timer = setTimeout(tick, from === "start" ? Math.max(0, started + ms - Date.now()) : ms); });
   };
   tick();
   return { async stop() { stopped = true; clearTimeout(timer); await running; } };
