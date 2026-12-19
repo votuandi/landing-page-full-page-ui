@@ -62,8 +62,8 @@ Trạng thái: **Đề xuất** cho tới khi story liên quan được duyệt.
 - Ảnh: tạo biến thể (webp/avif, 3 kích thước) bằng `sharp` khi upload; trang dùng loader `next/image` trỏ CDN.
 
 ## D7. Tên miền & SSL
-- **VPS**: Caddy `on_demand_tls` + `ask https://web/api/domains/allow?domain=` → chỉ cấp cert cho tên miền có trong DB
-  và đã xác minh. Miễn phí, tự gia hạn.
+- **VPS**: Caddy `on_demand_tls` + `ask http://worker:4000/domains/allow` → chỉ cấp cert cho tên miền có trong DB
+  và đã xác minh. Listener riêng trong mạng Docker, không publish cổng 4000. Miễn phí, tự gia hạn.
 - **AWS hoặc khi cần CDN/WAF**: Cloudflare for SaaS (Custom Hostnames) — 100 hostname đầu miễn phí, sau đó khoảng
   $0,1/hostname/tháng; API tạo hostname khi khách thêm tên miền.
 - **Tên miền gốc (apex) với Cloudflare for SaaS**: bản ghi A trỏ thẳng VPS/ALB sẽ đi vòng qua Cloudflare. Chỉ hỗ trợ apex khi
