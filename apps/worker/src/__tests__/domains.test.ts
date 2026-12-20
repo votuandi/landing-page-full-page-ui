@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { startDomainServer } from "../domainServer.ts";
 import { dnsMatches, due, probeOptions, startDomainChecks } from "../domains.ts";
 
 test("automatic windows and manual request", () => {
@@ -108,6 +109,34 @@ test("slow probes do not delay pending DNS checks, scans never overlap and stop 
     await stopping;
   }
   assert.equal(started, 5);
+});
+
+test("ask clears a cached denial as soon as DNS verifies, even with all TLS slots busy", async t => {
+  const busy = Array.from({ length: 5 }, (_, i) => ({ ...row, id: String(i), hostname: i + ".example.org" }));
+  let verified = false;
+  const server = await startDomainServer(async host => host === row.hostname && verified, config.platform, 0, () => 0);
+  t.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const ask = async () => (await fetch(`http://127.0.0.1:${address.port}/domains/allow?domain=${row.hostname}`)).status;
+  assert.equal(await ask(), 404);
+  const probing: string[] = [];
+  const cron = startDomainChecks({
+    scan: async () => ({ rows: [...busy, row], after: undefined }),
+    transition: async (snapshot, status) => {
+      if (snapshot.id === row.id) verified = status === "verified";
+      return { ...snapshot, status };
+    },
+  }, config, server.invalidate, async () => true, async (host, _, signal) => {
+    probing.push(host);
+    return new Promise<boolean>(resolve => signal.addEventListener("abort", () => resolve(false)));
+  });
+  try {
+    await flush();
+    assert.equal(verified, true);
+    assert.deepEqual(probing, busy.map(item => item.hostname));
+    assert.equal(await ask(), 200);
+  } finally { await cron.stop(); }
 });
 
 test("queued probes use freed slots and stop aborts and waits for in-flight probes", async () => {

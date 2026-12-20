@@ -59,7 +59,6 @@ export function startDomainChecks(repo: Pick<DomainVerification, "scan" | "trans
   const running = new Set<Promise<void>>();
 
   async function activate(row: Assignment) {
-    invalidate(row.hostname);
     if (!await handshake(row.hostname, config.ip, signal) || signal.aborted) return;
     const valid = await check(row, config);
     if (signal.aborted) return;
@@ -92,6 +91,7 @@ export function startDomainChecks(repo: Pick<DomainVerification, "scan" | "trans
         pending.delete(row.id);
         return;
       }
+      invalidate(checked.hostname);
       pending.set(row.id, checked);
       nextProbe();
     } catch { console.error("[worker] Lỗi kiểm tra tên miền", row.id); }
