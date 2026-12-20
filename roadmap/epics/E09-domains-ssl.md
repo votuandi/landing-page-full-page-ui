@@ -30,7 +30,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **Kiểm chứng** trên `1a6d537` trước khi merge thành `c9b675d`. [Workspace 50324425210](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50324425210) qua các job verify, audit, storage, db, admin và journey. [Images 50324425300](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50324425300) build thành công web, admin và console.
 - Phụ thuộc: E15-S02 · Agent: Claude · Cỡ: M
 
-### E9-S02 · Xác minh DNS & endpoint `ask` cho Caddy
+### E9-S02 · Xác minh DNS & endpoint `ask` cho Caddy ✅ · PR [#97](https://github.com/votuandi/landing-page-full-page-ui/pull/97)
 **Là** chủ dự án, **tôi muốn** chỉ cấp SSL cho tên miền đã xác minh, **để** không bị lạm dụng và không vượt rate-limit Let's Encrypt.
 - **Chi tiết**: job kiểm DNS (TXT + CNAME/A) mỗi 1 phút trong 1 giờ đầu, sau đó mỗi 30 phút trong 72 giờ → `verified`.
   Endpoint `ask` chạy trên **listener nội bộ riêng** (worker, cổng 4000 chỉ trong mạng Docker) — không phải route của `web`, nên
@@ -58,6 +58,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **Bằng chứng local** qua `bash infra/vps/smoke.sh` trên hai mạng Docker cô lập với Caddy và Pebble. TLS của pending và unknown bị từ chối, chỉ có một đơn ACME cho verified. Lần đo 5.301 ms, đường dẫn allow qua HTTPS trả 404 và IP trực tiếp không mở cổng 4000. GET / sau khi upstream giả lập gỡ miền trả 404 với cert còn hạn.
 - **Kiểm tra riêng** trong `domains.test.ts` và `domainVerification.int.test.ts` xác nhận chuyển active, bỏ kết quả cũ và đổi token giữa tenant. `proxy.test.ts` và `resolver.test.ts` kiểm 404 và giới hạn 60 giây khi mất pub/sub. Chưa đo trên VPS với CA công cộng.
 - **Sau review** kiểm tranh chấp DELETE với ask, hai worker cùng ghi, audit scan và DNS thay đổi trong handshake. Lượt kiểm sau vẫn đúng giây 60. Thử riêng với PostgreSQL, proxy thật và Caddy qua socket nội bộ, GET / từ 200 trước release sang 404 tại 59,284 giây sau release khi không gửi invalidation.
+- **Đã merge** `f311eb3`. [Workspace 50559307698](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50559307698) và [Images 50559307722](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50559307722) qua trên `009273e`. Vòng cuối kiểm 897/897 test tích hợp, TLS với Pebble mất 5,35 giây. Khi cả năm lượt kiểm TLS bận, `ask` của miền thứ sáu trả 200 ngay khi DNS được xác minh.
 - Phụ thuộc: S01 · Agent: Codex (review Claude adversarial) · Cỡ: M
 
 ### E9-S03 · Cloudflare for SaaS (Custom Hostnames) ✅ · PR [#98](https://github.com/votuandi/landing-page-full-page-ui/pull/98) · hoãn AC2
