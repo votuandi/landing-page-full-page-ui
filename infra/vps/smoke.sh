@@ -17,8 +17,7 @@ trap cleanup EXIT
 # Dùng CA nội bộ cho platform và Pebble cho custom. Giữ nguyên ask và routing.
 sed -e '/^{$/a\ acme_ca https://pebble:14000/dir\n acme_ca_root /test/ca.pem' \
     -e 's/admin:3000/admin:3001/;s/console:3000/console:3002/' \
-    -e 's/dns cloudflare .*/issuer internal/' \
-    -e '/^console\./a\ tls internal' Caddyfile >"$tmp/Caddyfile"
+    Caddyfile >"$tmp/Caddyfile"
 docker network create --internal "$id" >/dev/null
 docker network create --internal "$id-edge" >/dev/null
 docker create --network "$id" --network-alias pebble --name "$id-pebble" \
@@ -28,11 +27,11 @@ docker cp "$id-pebble:/test/certs/pebble.minica.pem" "$tmp/ca.pem"
 docker cp "$id-pebble:/test/config/pebble-config.json" "$tmp/config.json"
 sed -i 's/"httpPort": 5002/"httpPort": 80/;s/"tlsPort": 5001/"tlsPort": 443/' "$tmp/config.json"
 docker start "$id-pebble" >/dev/null
-docker run -d --network "$id" --network-alias worker --network-alias web --network-alias admin --network-alias console \
+docker run -d --network "$id" --network-alias worker --network-alias web1 --network-alias web2 --network-alias admin --network-alias console \
   --name "$id-worker" -v "$tmp/ca.pem:/ca.pem:ro" -v "$PWD/../../apps/worker/src/domainServer.ts:/domainServer.ts:ro" \
   -v "$PWD/smoke-worker.mjs:/worker.mjs:ro" node:22-slim node --experimental-strip-types /worker.mjs >/dev/null
 docker run -d --network "$id" --network-alias verified.example.net --name "$id-caddy" \
-  -e PLATFORM_DOMAIN=platform.test -v "$tmp:/test:ro" caddy:2-alpine caddy run --config /test/Caddyfile >/dev/null
+  -e LOCAL_TLS=1 -e PLATFORM_DOMAIN=platform.test -v "$tmp:/test:ro" caddy:2-alpine caddy run --config /test/Caddyfile >/dev/null
 docker network connect --alias edge "$id-edge" "$id-caddy"
 docker run -d --network "$id-edge" --name "$id-client" -v "$tmp:/test:ro" node:22-slim sleep 180 >/dev/null
 docker exec "$id-worker" node --input-type=module -e '

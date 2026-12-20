@@ -7,6 +7,8 @@ on:
       - Dockerfile
       - .dockerignore
       - infra/docker/**
+      - infra/vps/**
+      - apps/worker/**
       - .github/workflows/images.yml
       - .github/actions/db-setup/**
       - apps/*/next.config.ts
@@ -42,6 +44,11 @@ jobs:
       fail-fast: false
       matrix:
         app: [web, admin, console]
+        include:
+          - app: worker
+            file: infra/vps/Dockerfile.worker
+          - app: caddy
+            file: infra/vps/Dockerfile.caddy
     services:
       postgres:
         image: postgres:16-alpine
@@ -73,6 +80,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/db-setup
       - name: Throwaway session secret
+        if: matrix.file == null
         shell: bash
         run: |
           secret=$(openssl rand -hex 32)
@@ -87,12 +95,26 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file || 'Dockerfile' }}
           build-args: APP=${{ matrix.app }}
           load: true
           tags: ${{ env.LOCAL_IMAGE }}
           cache-from: type=gha,scope=images-${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=images-${{ matrix.app }}
+      - name: Check VPS scripts
+        if: matrix.app == 'worker'
+        run: node --test infra/vps/*.test.mjs
+      - name: Smoke worker migration and plan sync
+        if: matrix.app == 'worker'
+        run: docker run --rm --network host -e MIGRATION_DATABASE_URL -e PLATFORM_DATABASE_URL "$LOCAL_IMAGE" migrate
+      - name: Verify Caddy DNS module
+        if: matrix.app == 'caddy'
+        run: |
+          docker run --rm -v "$PWD/infra/vps/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e PLATFORM_DOMAIN -e CLOUDFLARE_API_TOKEN="$(openssl rand -hex 20)" \
+            "$LOCAL_IMAGE" caddy validate --config /etc/caddy/Caddyfile
       - name: Smoke read-only image
+        if: matrix.file == null
         run: bash infra/docker/smoke.sh "${{ matrix.app }}" "$LOCAL_IMAGE"
       - name: Registry image name
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent'
@@ -112,16 +134,16 @@ jobs:
           docker tag "$LOCAL_IMAGE" "ghcr.io/$IMAGE_NAME:$GITHUB_SHA"
           docker push "ghcr.io/$IMAGE_NAME:$GITHUB_SHA"
       - name: AWS credentials (optional OIDC)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
+        if: matrix.file == null && github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Login ECR
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
+        if: matrix.file == null && github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
         uses: aws-actions/amazon-ecr-login@v2
       - name: Push ECR commit SHA
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
+        if: matrix.file == null && github.event_name != 'pull_request' && github.ref == 'refs/heads/mono-repo-multi-tenent' && vars.AWS_ECR_REGISTRY != '' && vars.AWS_ROLE_ARN != ''
         shell: bash
         env:
           ECR_REGISTRY: ${{ vars.AWS_ECR_REGISTRY }}
