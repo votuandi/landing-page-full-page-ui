@@ -14,6 +14,8 @@ const request = (host, path = "/api/health") => new Promise((resolve, reject) =>
   }).on("error", reject);
 });
 if (process.argv[2] === "removed") {
+  assert.deepEqual(await request("verified.example.net", "/api/health"), [200, "web"]);
+  assert.deepEqual(await request("demo.platform.test", "/"), [200, "web"]);
   assert.deepEqual(await request("verified.example.net", "/"), [404, "web"]);
   process.exit(0);
 }

@@ -1,0 +1,147 @@
+x-platform-db: &platform-db postgresql://app_platform:${PLATFORM_PASSWORD:?}@postgres:5432/solar
+x-worker: &worker ${IMAGE_PREFIX:?}-worker:${IMAGE_TAG:?}
+x-common: &common
+  PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+  REDIS_URL: redis://redis:6379
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_ROOT: /media
+  MEDIA_PUBLIC_BASE: https://media.${PLATFORM_DOMAIN:?}
+x-runtime: &runtime
+  <<: *common
+  DATABASE_URL: postgresql://app_runtime:${RUNTIME_PASSWORD:?}@postgres:5432/solar
+  PREVIEW_SECRET: ${PREVIEW_SECRET:?}
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  volumes:
+    - media:/media
+x-web: &web
+  <<: *app
+  image: ${IMAGE_PREFIX:?}-web:${IMAGE_TAG:?}
+  environment:
+    <<: *runtime
+    MULTI_TENANT: "1"
+    REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+  tmpfs:
+    - /tmp:nosuid,nodev,mode=1777
+    - /app/apps/web/.next/cache:nosuid,nodev,uid=1001,gid=1001,mode=0755
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: solar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_OWNER_PASSWORD: ${OWNER_PASSWORD:?}
+      APP_RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
+      APP_PLATFORM_PASSWORD: ${PLATFORM_PASSWORD:?}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ../../packages/db/scripts/provision-roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, solar]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, "yes"]
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    profiles: [ops]
+    image: *worker
+    command: [migrate]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://app_owner:${OWNER_PASSWORD:?}@postgres:5432/solar
+      PLATFORM_DATABASE_URL: *platform-db
+  demo:
+    profiles: [ops]
+    image: *worker
+    command: [demo]
+    environment:
+      PLATFORM_DATABASE_URL: *platform-db
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+      DEMO_COUNT: ${DEMO_COUNT:-1}
+
+  worker:
+    image: *worker
+    restart: unless-stopped
+    init: true
+    volumes:
+      - media:/media
+    environment:
+      <<: *common
+      PLATFORM_DATABASE_URL: *platform-db
+      DOMAIN_PROVIDER: caddy
+      VPS_IP: ${VPS_IP:?}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      WEB_REVALIDATE_URLS: http://web1:3000/api/revalidate,http://web2:3000/api/revalidate
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/domains/allow').then(r=>process.exit(r.status===404?0:1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web1: *web
+  web2: *web
+  admin:
+    <<: *app
+    image: ${IMAGE_PREFIX:?}-admin:${IMAGE_TAG:?}
+    environment:
+      <<: *runtime
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?}
+      VPS_IP: ${VPS_IP:?}
+    tmpfs:
+      - /tmp:nosuid,nodev,mode=1777
+      - /app/apps/admin/.next/cache:nosuid,nodev,uid=1001,gid=1001,mode=0755
+  console:
+    <<: *app
+    image: ${IMAGE_PREFIX:?}-console:${IMAGE_TAG:?}
+    environment:
+      <<: *common
+      PLATFORM_DATABASE_URL: *platform-db
+      CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?}
+      VPS_IP: ${VPS_IP:?}
+    tmpfs:
+      - /tmp:nosuid,nodev,mode=1777
+      - /app/apps/console/.next/cache:nosuid,nodev,uid=1001,gid=1001,mode=0755
+
+  caddy:
+    image: ${IMAGE_PREFIX:?}-caddy:${IMAGE_TAG:?}
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${BIND_IP:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    environment:
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:?}
+      LOCAL_TLS: ${LOCAL_TLS:-0}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - type: volume
+        source: media
+        target: /media/tenants
+        read_only: true
+        volume:
+          subpath: tenants
+
+volumes:
+  pg:
+  redis:
+  media:
+  certs:

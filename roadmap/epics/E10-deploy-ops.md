@@ -27,8 +27,14 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
   Deploy: `deploy.sh <sha>` kéo image, chạy migration, rolling restart từng bản `web` (Caddy health-check `lb_policy`).
 - **Target**: VPS 4 vCPU/8 GB phục vụ ≥ 200 tenant ở mức traffic SME.
 - **AC**:
-  - [ ] Từ VPS trắng → site demo HTTPS chạy trong ≤ 30 phút làm theo README.
-  - [ ] Deploy phiên bản mới: không có request lỗi 5xx (đo bằng k6 trong lúc deploy).
+  - [x] Từ VPS trắng → site demo HTTPS chạy trong ≤ 30 phút làm theo README.
+    KVM Ubuntu 24.04.5 sạch, 4 vCPU/8 GiB, 20/12/2026 15:49:38–15:57:56 UTC+7 từ bootstrap
+    đến HTTP 200 và nội dung Demo t15 (8 phút 18 giây). Image local qua docker load, curl xác thực
+    CA nội bộ theo [README](../../infra/vps/README.md). Chưa đo DNS-01 công cộng hoặc kéo GHCR.
+  - [x] Deploy phiên bản mới: không có request lỗi 5xx (đo bằng k6 trong lúc deploy).
+    [Smoke Compose](../../infra/vps/smoke-compose.sh) trên Linux, web 8d5fb5f → 5faafa8, giữ nguyên
+    các image khác. Thay hai replica từ 15:59:15 đến 16:00:04 UTC+7 ngày 20/12/2026. k6 2 VU
+    trong 90 giây, 441/441 HTTP 200 đúng nội dung, 0 lỗi kết nối, 0 lỗi 5xx, p95 245,99 ms.
 - Phụ thuộc: S01, S09, E9-S02 · Agent: Codex · Cỡ: L
 
 ### E10-S03 · Cache ISR dùng chung (Redis) ✅ · PR [#69](https://github.com/votuandi/landing-page-full-page-ui/pull/69)

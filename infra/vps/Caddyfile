@@ -9,27 +9,45 @@
 	respond @private 404
 }
 
-(wildcard) {
+(tls-0) {
 	tls {
 		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 	}
 }
 
+(tls-1) {
+	tls internal
+}
+
+(web_pool) {
+	reverse_proxy {$WEB_UPSTREAMS:web1:3000 web2:3000} {
+		lb_policy round_robin
+		health_uri /api/health
+		health_interval 3s
+		health_timeout 3s
+		lb_try_duration 3s
+		lb_retry_match {
+			method GET HEAD
+		}
+	}
+}
+
 console.{$PLATFORM_DOMAIN} {
 	import private
+	import tls-{$LOCAL_TLS:0}
 	reverse_proxy console:3000
 }
 
 *.admin.{$PLATFORM_DOMAIN} {
 	import private
-	import wildcard
+	import tls-{$LOCAL_TLS:0}
 	reverse_proxy admin:3000
 }
 
 *.{$PLATFORM_DOMAIN}, *.preview.{$PLATFORM_DOMAIN} {
 	import private
-	import wildcard
-	reverse_proxy web:3000
+	import tls-{$LOCAL_TLS:0}
+	import web_pool
 }
 
 https:// {
@@ -37,5 +55,17 @@ https:// {
 	tls {
 		on_demand
 	}
-	reverse_proxy web:3000
+	import web_pool
+}
+
+media.{$PLATFORM_DOMAIN} {
+	import tls-{$LOCAL_TLS:0}
+	handle_path /tenants/* {
+		root * /media/tenants
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+	handle {
+		respond 404
+	}
 }
