@@ -87,3 +87,13 @@ test("timeout → remove → empty list → late metadata → DELETE", async () 
   assert.deepEqual(calls, ["GET", "DELETE"]);
   assert.equal(result?.status, "removed");
 });
+
+test("Cloudflare cannot clear DNS error before both routing and SSL recover", async () => {
+  const failed = { ...row, status: "error", cfHostnameId: remote.id };
+  for (const valid of [false, true]) {
+    const result = await reconcile(env, failed, async () => ok([remote]), dns, valid);
+    assert.equal(result?.status, valid ? "active" : "error");
+  }
+  const pending = await reconcile(env, failed, async () => ok([{ ...remote, ssl: {} }]), dns, true);
+  assert.equal(pending?.status, "error");
+});

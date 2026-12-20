@@ -91,7 +91,7 @@ test("SSL loss and remote deletion keep the selected primary and invalidate all 
     clock.mock.mockImplementation(() => since.getTime() + 86_400_001);
     assert.equal(await warning(), true);
     clock.mock.restore();
-    const job = await ops.outbox.findFirstOrThrow({ where: { tenantId, id: { notIn: before.map(item => item.id) } } });
+    const job = await ops.outbox.findFirstOrThrow({ where: { tenantId, topic: "invalidate", id: { notIn: before.map(item => item.id) } } });
     assert.deepEqual((job.payload as { hosts: string[] }).hosts.sort(), [hostname, www, platform].sort());
     await cf.sync((await cf.page(scope.platformDomain)).find(item => item.id === row.id)!, async () => ({ status: "pending", cfHostnameId }));
     assert.deepEqual((await ops.domain.findUniqueOrThrow({ where: { hostname: www } })).statusSince, since);
@@ -122,4 +122,20 @@ test("timed out POST retains tombstone until a late owned hostname can be delete
     return { status: "removed", cfHostnameId: null };
   });
   assert.equal(await candidate(), undefined);
+});
+
+test("a Cloudflare poll losing an active secondary alerts both audiences before the daily scan", { skip: !process.env.DATABASE_URL }, async t => {
+  const { ops, scope, tenantId, hostname } = await fixture(t);
+  await changeSiteDomain(ops, scope, { operation: "add", hostname });
+  const cf = forPlatform(ops).cloudflare;
+  for (const host of [hostname, "www." + hostname]) {
+    const cfHostnameId = randomUUID();
+    const row = await ops.domain.update({ where: { hostname: host }, data: { status: "active", cfHostnameId } });
+    const candidate = (await cf.page(scope.platformDomain)).find(item => item.id === row.id)!;
+    await cf.sync(candidate, async () => host === hostname ? { status: "pending", cfHostnameId } : { status: "error", cfHostnameId: null });
+    assert.equal((await ops.domain.findUniqueOrThrow({ where: { id: row.id } })).status, "error");
+    const jobs = await ops.outbox.findMany({ where: { tenantId, topic: { startsWith: "notify." } } });
+    assert.deepEqual(jobs.filter(job => (job.payload as { hostname: string }).hostname === host).map(job => job.topic).sort(),
+      ["notify.domain-warning", "notify.domain-warning-admin"]);
+  }
 });

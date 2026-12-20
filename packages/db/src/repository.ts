@@ -1,3 +1,4 @@
+import { domainMonitor } from "./domainMonitor.ts";
 import { domainVerification } from "./domainVerification.ts";
 import { cloudflareRepository } from "./cloudflare.ts";
 import { platformAdmins } from "./platformAdmins.ts";
@@ -180,6 +181,7 @@ function platformRepository(db: PlatformDb) {
   const client = platformClient(db);
   return {
     cloudflare: cloudflareRepository(db),
+    domainMonitor: domainMonitor(db),
     domains: {
       verification: (platform: string) => domainVerification(db, platform),
       sites: (actorId: string) => client.$transaction(async tx => {

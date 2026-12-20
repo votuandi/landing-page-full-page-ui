@@ -1,3 +1,4 @@
+import { checkRoute } from "./domainMonitor.ts";
 import { Resolver } from "node:dns/promises";
 import { forPlatform, type PlatformDb } from "@solar/db";
 import { every } from "./loop.ts";
@@ -14,7 +15,7 @@ type Row = { postPending: boolean; beginPost(): Promise<void>; rejectPost(): Pro
 const resolver = new Resolver({ timeout: 1500, tries: 1 });
 const invalid = () => new Error("Cloudflare chưa xác nhận tên miền");
 
-export async function reconcile(env: Config, row: Row, request = fetch, txt = (host: string) => resolver.resolveTxt(host)) {
+export async function reconcile(env: Config, row: Row, request = fetch, txt = (host: string) => resolver.resolveTxt(host), recovered = false) {
   if (env.DOMAIN_PROVIDER !== "cloudflare") return;
   const { hostname, cfHostnameId } = row;
   const removing = row.status === "removed";
@@ -66,6 +67,7 @@ export async function reconcile(env: Config, row: Row, request = fetch, txt = (h
   if (!validId(remote.id) || remote.hostname !== hostname) throw invalid();
   // The public proxy also serves verified domains, so wait in pending for both signals.
   const active = remote.status === "active" && remote.ssl?.status === "active";
+  if (row.status === "error" && (!active || !recovered)) return { status: "error" as const, cfHostnameId };
   return { status: active ? "active" as const : "pending" as const, cfHostnameId: remote.id as string };
 }
 
@@ -80,7 +82,11 @@ export function startCloudflare(db: PlatformDb, env: Config) {
   return every(60_000, async () => {
     const rows = await cf.page(env.PLATFORM_DOMAIN!, cursor);
     for (const row of rows) {
-      try { await cf.sync(row, current => reconcile(env, current)); }
+      try {
+        const recovered = row.status === "error" && row.cfHostnameId !== null &&
+          Boolean(await checkRoute(row.hostname, { platform: env.PLATFORM_DOMAIN!, provider: "cloudflare" }));
+        await cf.sync(row, current => reconcile(env, current, fetch, undefined, recovered));
+      }
       catch { console.warn("[worker] Không đồng bộ được Cloudflare", row.id); }
     }
     cursor = rows.length === 100 ? rows.at(-1)?.id : undefined;

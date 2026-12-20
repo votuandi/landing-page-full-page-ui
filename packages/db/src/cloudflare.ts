@@ -1,3 +1,4 @@
+import { queueDomainWarning } from "./domainMonitor.ts";
 import { invalidationJob, tenantTag } from "@solar/cache";
 import { can } from "@solar/plans";
 import type { Domain } from "../generated/client.ts";
@@ -65,7 +66,10 @@ export function cloudflareRepository(db: PlatformDb) {
         if (current.status === "removed" && next?.status === "removed") {
           await tx.domain.deleteMany({ where: { ...where, status: "removed", isPrimary: false } });
         } else {
-          if (current.isPrimary && next && next.status !== "active") {
+          if (current.status === "active" && next && (next.status === "pending" || next.status === "error")) {
+            await queueDomainWarning(tx, current, "Cloudflare không còn xác nhận tên miền hoặc SSL. Kiểm tra DNS và trạng thái Cloudflare.", new Date());
+            next = { ...next, status: "error" };
+          } else if (current.isPrimary && next && next.status !== "active") {
             // Preserve the selection and the outage start across repeated pending SSL polls.
             next = { ...next, status: "error" };
           }

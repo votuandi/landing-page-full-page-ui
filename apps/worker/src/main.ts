@@ -1,3 +1,4 @@
+import { interval, monitorDomains } from "./domainMonitor.ts";
 import { startDomains } from "./domains.ts";
 import { startCloudflare } from "./cloudflare.ts";
 import { createPlatformDb, forPlatform, POOL_BUDGET, findLeadSender, demoteSendingDomain } from "@solar/db";
@@ -23,6 +24,9 @@ const notify = createNotify({ notifier: emailConfigured ? createEmailNotifier(db
 const overrideExpiry = every(5 * 60_000, () => forPlatform(db).tenants.scanExpiredOverrides({ now: new Date() }));
 const billing = startBillingCron(forPlatform(db).billing);
 const cloudflare = startCloudflare(db, env);
+const shutdown = new AbortController();
+const monitor = domains || cloudflare ? every(interval, now => monitorDomains(forPlatform(db).domainMonitor,
+  { platform: env.PLATFORM_DOMAIN!, provider: env.DOMAIN_PROVIDER, ip: env.VPS_IP }, now, undefined, shutdown.signal), "start") : null;
 const sectionCleanup = every(6 * 60 * 60_000, () => forPlatform(db).sectionContents.purgeRemoved({ now: new Date() }));
 const media = createMediaRuntime(db);
 const mediaCleanup = every(60 * 60_000, media.cleanup);
@@ -41,11 +45,12 @@ const worker = startWorker({
     "notify.plan-changed": { handle: notify },
     "notify.renewal": { handle: notify },
     "notify.suspended": { handle: notify },
+    "notify.domain-warning-admin": { handle: notify },
     "notify.domain-warning": { handle: notify },
   },
 });
 console.log("[worker] đang chạy");
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.once(signal, () => void Promise.all([worker.stop(), domains?.stop(), cloudflare?.stop(), overrideExpiry.stop(), billing.stop(), sectionCleanup.stop(), mediaCleanup.stop(), mediaOrphans.stop()]).then(() => db.$disconnect()).then(() => process.exit(0)));
+  process.once(signal, () => void Promise.all([shutdown.abort(), monitor?.stop(), worker.stop(), domains?.stop(), cloudflare?.stop(), overrideExpiry.stop(), billing.stop(), sectionCleanup.stop(), mediaCleanup.stop(), mediaOrphans.stop()]).then(() => db.$disconnect()).then(() => process.exit(0)));
 }
