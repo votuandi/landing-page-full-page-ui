@@ -9,9 +9,9 @@ import { signPreviewCookie } from "../preview";
 
 const records: HostRecord[] = ["a", "b", "c"].map((name) => ({
   hostname: `${name}.localhost`, tenantId: `tenant-${name}`, siteId: `site-${name}`,
-  status: "active", isPrimary: true, tenantStatus: "active", primaryHost: `${name}.localhost`,
+  status: "active", statusSince: 0, isPrimary: true, tenantStatus: "active", primaryHost: `${name}.localhost`,
 }));
-const request = (host: string, path = "/", extra: Record<string, string> = {}) => new NextRequest(`http://untrusted.localhost${path}`, { headers: { host, ...extra } });
+const request = (host: string, path = "/", extra: Record<string, string> = {}) => new NextRequest(`http://untrusted.localhost${path}`, { headers: { host, "x-forwarded-proto": "https", ...extra } });
 const resolver = { resolve: async (host: string) => records.find((value) => value.hostname === host) ?? null };
 const proxy = createProxy(resolver, { enabled: true, production: false });
 
@@ -196,11 +196,11 @@ test("www alias redirects 308 to canonical host with path/query and production H
     const redirect = createProxy({ resolve: async () => alias }, { enabled: true, production });
     const response = await redirect(request(alias.hostname, "/lien-he?x=1"));
     assert.equal(response.status, 308);
-    assert.equal(response.headers.get("cache-control"), "public, max-age=300");
+    assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("location"), `${production ? "https" : "http"}://a.localhost/lien-he?x=1`);
   }
   const orphan = createProxy({ resolve: async () => ({ ...alias, primaryHost: null }) }, { enabled: true });
-  assert.ok((await orphan(request(alias.hostname))).headers.has("x-middleware-rewrite"));
+  assert.equal((await orphan(request(alias.hostname))).status, 503);
 });
 
 test("canonical redirects keep the request port in development and omit it in production", async () => {
@@ -210,7 +210,7 @@ test("canonical redirects keep the request port in development and omit it in pr
       headers: { host: "www.a.localhost:3210", "x-forwarded-host": "evil.localhost:9999" },
     }));
     assert.equal(response.status, 308);
-    assert.equal(response.headers.get("cache-control"), "public, max-age=300");
+    assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.headers.get("location"), production ? "https://a.localhost/lien-he?x=1" : "http://a.localhost:3210/lien-he?x=1");
   }
 });
@@ -289,4 +289,37 @@ test("lab pages may frame themselves only while lab is enabled; public pages sta
   process.env.LAB_ENABLED = "true";
   await check(true, "/lab/cms-content/frame", true);
   await check(true, "/lien-he", false);
+});
+
+test("HSTS follows seven days of uninterrupted active status on the requested HTTPS host", async t => {
+  const week = 7 * 86_400_000;
+  t.mock.method(Date, "now", () => week);
+  for (const statusSince of [undefined, 0, 1]) {
+    for (const status of ["verified", "active"] as const) {
+      const route = createProxy({ resolve: async () => ({ ...records[0], statusSince, status }) }, { enabled: true, production: true });
+      for (const protocol of ["https", "http"]) {
+        const response = await route(request("a.localhost", "/", { "x-forwarded-proto": protocol }));
+        assert.equal(response.headers.has("strict-transport-security"), protocol === "https" && status === "active" && statusSince === 0);
+      }
+    }
+  }
+});
+
+test("apex, www, platform and secondary domain converge without stale reverse redirects", async t => {
+  const old = process.env.PLATFORM_DOMAIN;
+  process.env.PLATFORM_DOMAIN = "solar.vn";
+  t.after(() => { if (old) process.env.PLATFORM_DOMAIN = old; else delete process.env.PLATFORM_DOMAIN; });
+  const primaryHost = "nang-luong-solar.net", platform = "nang-luong-solar.solar.vn";
+  const lookup = async (hostname: string) => ({ ...records[0], hostname, primaryHost, isPrimary: hostname === primaryHost });
+  const route = createProxy({ resolve: async host => ({ ...await lookup(host), isPrimary: false, primaryHost: platform }), fresh: lookup }, { enabled: true, production: true });
+  for (const host of [primaryHost, "www." + primaryHost, platform, "second.vn"]) {
+    for (const scheme of ["http", "https"]) {
+      for (const path of ["/san-pham?x=1", "/san-pham?x=%2F&x=a+b"]) {
+        const response = await route(new NextRequest(scheme + "://" + host + path, { headers: { host } }));
+        assert.equal(response.status, host === primaryHost ? 200 : 308);
+        assert.equal(response.headers.get("location"), host === primaryHost ? null : "https://" + primaryHost + path);
+        assert.equal(response.headers.get("x-robots-tag"), host === platform ? "noindex" : null);
+      }
+    }
+  }
 });

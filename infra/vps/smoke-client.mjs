@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
+import { get as httpGet } from "node:http";
 import { get } from "node:https";
 import { lookup } from "node:dns/promises";
 
@@ -19,6 +20,15 @@ if (process.argv[2] === "removed") {
 for (const host of ["pending.example.net", "unknown.example.net"]) {
   await assert.rejects(request(host), /alert internal error|handshake failure/i);
   console.log(host, "TLS denied");
+}
+for (const host of ["verified.example.net", "demo.platform.test"]) {
+  const path = "/san-pham?x=1";
+  const response = await new Promise((resolve, reject) => {
+    httpGet({ host: address, path, headers: { host } }, resolve).on("error", reject);
+  });
+  response.resume();
+  assert.equal(response.statusCode, 308);
+  assert.equal(response.headers.location, "https://" + host + path);
 }
 const start = Date.now();
 assert.deepEqual(await request("verified.example.net"), [200, "web"]);

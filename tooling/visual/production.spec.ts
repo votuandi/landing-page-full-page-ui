@@ -165,7 +165,7 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
     for (const directive of ["default-src 'self'", "script-src 'self' 'unsafe-inline'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"]) expect(csp).toContain(directive);
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toMatch(/frame-src [^;]*https:\/\/www\.youtube-nocookie\.com/);
-    expect(headers["strict-transport-security"]).toBe("max-age=31536000");
+    expect(headers["strict-transport-security"]).toBeUndefined();
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["permissions-policy"]).toContain("camera=()");
@@ -227,5 +227,25 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
     }
     expect(errors.filter(error => /hydrat|didn.t match|server rendered|Minified React error|react\.dev\/errors/i.test(error))).toEqual([]);
     await page.screenshot({ path: info.outputPath(`reveal-${failure}.png`), fullPage: true });
+  });
+
+  test("primary switch redirects the platform and refreshes canonical, OG and sitemap within 60s", async ({ request }) => {
+    const b = sites[1];
+    const checkSeo = async (site: Site) => {
+      const { body } = await html(request, site);
+      expect(body).toContain(`rel="canonical" href="https://${site.host}`);
+      expect(body).toContain(`property="og:url" content="https://${site.host}`);
+      expect((await html(request, site, "/sitemap.xml")).body).toContain(`<loc>https://${site.host}`);
+    };
+    await checkSeo(b);
+    const start = Date.now();
+    const host = fixture("primary");
+    await invalidate(request, [`tenant:${b.tenantId}`], [b.host, host]);
+    const response = await request.get("http://localhost:3210/san-pham?x=1", { headers: { Host: b.host }, maxRedirects: 0 });
+    expect(response.status()).toBe(308);
+    expect(response.headers()["location"]).toBe(`https://${host}/san-pham?x=1`);
+    expect(response.headers()["x-robots-tag"]).toBe("noindex");
+    await checkSeo({ ...b, host });
+    expect(Date.now() - start).toBeLessThanOrEqual(60_000);
   });
 });

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { createPlatformDb, forTenant, createPreviewToken, saveDraft, publishPage, type Prisma } from "@solar/db";
+import { changeSiteDomain, createPlatformDb, forTenant, createPreviewToken, saveDraft, publishPage, type Prisma } from "@solar/db";
 import { sectionRegistry } from "@solar/sections";
 
 const file = resolve("../../tooling/visual/.test-dist/production-fixture.json");
@@ -58,6 +58,13 @@ async function main() {
       else await db.platformSetting.upsert({ where: { key: "features.disabled" }, create: { key: "features.disabled", value: json(saved.disabled) }, update: { value: json(saved.disabled) } });
       await db.tenant.deleteMany({ where: { slug: { in: slugs } } });
       unlinkSync(file);
+    } else if (action === "primary") {
+      const { tenantId, siteId } = saved.sites[1];
+      const hostname = "primary-" + tenantId + ".example.net";
+      const target = await forTenant(db, tenantId).domain.create({ siteId, hostname, status: "active", verificationToken: randomUUID() });
+      await changeSiteDomain(db, { tenantId, siteId, platformDomain: domain, actorId: null, provider: "caddy" },
+        { operation: "primary", domainId: target.id });
+      console.log(hostname);
     } else if (action === "publish") {
       const page = (await repo.page.get(a.pageId))!;
       const sections = [];

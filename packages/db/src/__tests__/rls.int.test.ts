@@ -263,7 +263,7 @@ describe("Postgres RLS through real app_runtime connections (no repository/Prism
       assert.equal((await c.query("SELECT * FROM public.resolve_tenant_host('spoof.localhost')")).rowCount, 0);
       const row = (await c.query("SELECT * FROM public.resolve_tenant_host('t15.localhost')")).rows[0];
       assert.ok(row, "seeded host is resolvable despite spoofed Domain");
-      assert.deepEqual(Object.keys(row).sort(), ['hostname','tenantId','siteId','status','isPrimary','tenantStatus','primaryHost'].sort());
+      assert.deepEqual(Object.keys(row).sort(), ['hostname','tenantId','siteId','status','isPrimary','tenantStatus','primaryHost','statusSince'].sort());
       assert.equal((await c.query('SELECT * FROM public.redeem_ghost_grant($1,$2)', [fakeToken,a])).rowCount, 0);
       const redeemed = (await c.query('SELECT * FROM public.redeem_ghost_grant($1,$2)', [token,a])).rows;
       assert.equal(redeemed.length, 1);

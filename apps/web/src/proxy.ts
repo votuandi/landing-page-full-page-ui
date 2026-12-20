@@ -7,6 +7,9 @@ export async function proxy(request: NextRequest) {
   const resolver = { resolve: async (host: string) => {
     const { getHostResolver } = await import("./lib/tenant");
     return getHostResolver().resolve(host);
+  }, fresh: async (host: string) => {
+    const { getHostResolver } = await import("./lib/tenant");
+    return getHostResolver().fresh(host);
   } };
   return createProxy(resolver, { enabled })(request);
 }

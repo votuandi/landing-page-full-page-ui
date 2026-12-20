@@ -32,6 +32,7 @@ describe("platform domain resolution", { skip: !process.env.DATABASE_URL && "DAT
   });
   test("returns only routing fields, tenant status and the primary of the same site", async () => {
     assert.deepEqual(await forPlatform(db).domains.resolve(host), {
+      statusSince: (await ops.domain.findUniqueOrThrow({ where: { hostname: host } })).statusSince.getTime(),
       hostname: host, tenantId, siteId, status: "active", isPrimary: false, tenantStatus: "trial", primaryHost: primary,
     });
     assert.equal(await forPlatform(db).domains.resolve(`missing.${host}`), null);

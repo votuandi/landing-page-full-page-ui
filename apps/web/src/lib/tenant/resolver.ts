@@ -17,7 +17,7 @@ const snapshotSchema = z.object({
   record: z.object({
     hostname: z.string(), tenantId: z.string().min(1), siteId: z.string().min(1),
     status: z.enum(["pending", "verified", "active", "error", "removed"]), isPrimary: z.boolean(),
-    tenantStatus: z.enum(["trial", "active", "suspended"]), primaryHost: z.string().nullable(),
+    tenantStatus: z.enum(["trial", "active", "suspended"]), primaryHost: z.string().nullable(), statusSince: z.number().finite().optional(),
   }).nullable(),
 });
 type Snapshot = z.infer<typeof snapshotSchema>;
@@ -95,5 +95,5 @@ export function createHostResolver({ lookup, store, bus, memoryTtlMs = 60_000, s
     try { await bus?.publish(hostnames); } catch { warn(); }
     clear(hostnames);
   }
-  return { resolve, invalidate };
+  return { resolve, invalidate, fresh: lookup };
 }

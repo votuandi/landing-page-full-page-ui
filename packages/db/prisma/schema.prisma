@@ -366,6 +366,7 @@ model Domain {
   hostname          String       @unique
   isPrimary         Boolean      @default(false)
   status            DomainStatus @default(pending)
+  statusSince       DateTime     @default(now())
   verificationToken String
   lastCheckedAt     DateTime?
   checkRequestedAt  DateTime?

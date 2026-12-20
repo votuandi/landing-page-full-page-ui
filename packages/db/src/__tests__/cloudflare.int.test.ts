@@ -67,7 +67,7 @@ async function fixture(t: TestContext) {
   return { ops, scope, tenantId, siteId, hostname };
 }
 
-test("SSL loss and remote deletion restore the platform primary and invalidate all hosts", { skip: !process.env.DATABASE_URL }, async t => {
+test("SSL loss and remote deletion keep the selected primary and invalidate all hosts", { skip: !process.env.DATABASE_URL }, async t => {
   const { ops, scope, tenantId, siteId, hostname } = await fixture(t);
   const platform = tenantId + ".solar.vn";
   await ops.domain.create({ data: { tenantId, siteId, hostname: platform, isPrimary: true, status: "active", verificationToken: randomUUID() } });
@@ -82,9 +82,21 @@ test("SSL loss and remote deletion restore the platform primary and invalidate a
     const before = await ops.outbox.findMany({ where: { tenantId } });
     await cf.sync(candidate, async () => ({ status, cfHostnameId: status === "pending" ? cfHostnameId : null }));
     const primary = await ops.domain.findMany({ where: { tenantId, isPrimary: true } });
-    assert.deepEqual(primary.map(domain => domain.hostname), [platform]);
+    assert.deepEqual(primary.map(domain => domain.hostname), [www]);
+    assert.equal(primary[0]!.status, "error");
+    const since = primary[0]!.statusSince;
+    const clock = t.mock.method(Date, "now", () => since.getTime() + 86_400_000);
+    const warning = async () => (await listSiteDomains(ops, scope)).rows.find(item => item.id === row.id)?.primaryWarning;
+    assert.equal(await warning(), false);
+    clock.mock.mockImplementation(() => since.getTime() + 86_400_001);
+    assert.equal(await warning(), true);
+    clock.mock.restore();
     const job = await ops.outbox.findFirstOrThrow({ where: { tenantId, id: { notIn: before.map(item => item.id) } } });
     assert.deepEqual((job.payload as { hosts: string[] }).hosts.sort(), [hostname, www, platform].sort());
+    await cf.sync((await cf.page(scope.platformDomain)).find(item => item.id === row.id)!, async () => ({ status: "pending", cfHostnameId }));
+    assert.deepEqual((await ops.domain.findUniqueOrThrow({ where: { hostname: www } })).statusSince, since);
+    await changeSiteDomain(ops, scope, { operation: "primary", domainId: (await ops.domain.findUniqueOrThrow({ where: { hostname: platform } })).id });
+    assert.equal(await warning(), false);
   }
 });
 

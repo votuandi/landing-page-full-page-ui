@@ -297,6 +297,9 @@ và www được thêm trong một giao dịch, dùng chung token và tính mộ
 Chuyển domain sang tenant khác: gỡ bản ghi cũ, tạo bản ghi `pending` với
 `verificationToken` mới rồi xác minh lại (E9-S02). Invalidate toàn bộ
 host bị ảnh hưởng sau commit; đổi primary phải invalidate cả alias của site.
+Trigger trên Domain giữ mốc `statusSince` qua các lần poll, chỉ đặt lại khi trạng thái đổi.
+Cloudflare mất SSL trên miền chính chuyển miền đó sang error và giữ nguyên lựa chọn.
+Sau hơn 24 giờ, danh sách tên miền hiển thị cảnh báo. Super admin có thể chọn lại subdomain nền tảng đang active.
 Chi tiết cache và ranh giới `Host` ở [web/README](../../apps/web/README.md).
 
 ## Lead và outbox (E11-S01)
@@ -401,7 +404,7 @@ Plan lạ, rollback thật và seed hai lần giữ danh tính nội dung/quyề
   xác nhận quyền tạo role, chuyển ownership/membership trước rollout. Không chạy runtime bằng owner để né RLS.
 - Seed, plans-sync, sections-migrate và browser fixture là tác vụ platform. Các process web/admin chỉ nhận DATABASE_URL;
   CI browser xóa platform/migration/test-owner/seed secret khỏi môi trường server. Tổng pool worker hai credential ≤ 5.
-- Bootstrap host không ghi AuditLog từng lookup; trả đúng hostname/tenantId/siteId/status/isPrimary/tenantStatus/primaryHost
+- Bootstrap host không ghi AuditLog từng lookup; trả đúng hostname/tenantId/siteId/status/isPrimary/tenantStatus/primaryHost/statusSince (epoch ms)
   và chỉ primary cùng tenant/site. Ngoại lệ D3 đã chốt, không có `resolve_admin_tenant`; slug admin để E7-S01.
 - `redeemGhostGrant(db, tenantId, rawToken)` dùng SHA-256, consume nguyên tử qua `redeem_ghost_grant`, tạo session ghost/admin
   và lưu hash session token trong cùng transaction. Token sai/hết hạn/đã dùng/thu hồi, actor disabled hoặc tenant suspended

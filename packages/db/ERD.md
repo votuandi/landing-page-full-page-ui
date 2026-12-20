@@ -150,6 +150,7 @@ erDiagram
     String hostname UK
     Boolean isPrimary
     DomainStatus status
+    DateTime statusSince
     String verificationToken
     DateTime lastCheckedAt
     DateTime checkRequestedAt

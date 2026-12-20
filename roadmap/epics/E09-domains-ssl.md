@@ -84,8 +84,10 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   → 308 về chính, giữ nguyên path và query; HSTS bật sau khi `active` 7 ngày; HTTP → HTTPS. Canonical, sitemap, OG chuyển
   sang tên miền chính mới (E5-S08) và `noindex` của subdomain nền tảng theo D21 §3. Tên miền chính bị lỗi (`error`) quá
   24 h → cảnh báo, **không** tự đổi lại (tránh nhảy qua lại); super admin đổi tay về subdomain nếu cần.
-- **AC**: [ ] Đổi tên miền chính có hiệu lực ≤ 60 s · [ ] Không có vòng lặp redirect (test ma trận 4 biến thể host +
-  subdomain nền tảng) · [ ] `nang-luong-solar.<platform>/san-pham?x=1` → 308 `https://nang-luong-solar.net/san-pham?x=1`.
+- **AC**:
+  - [x] Đổi tên miền chính có hiệu lực ≤ 60 s. `resolver.test.ts` kiểm hạn 60 s khi mất pub/sub. `production.spec.ts` kiểm chuyển hướng, canonical, OG và sitemap sau invalidation trong 1,5 s ở local.
+  - [x] Không có vòng lặp redirect. `proxy.test.ts` kiểm HTTP/HTTPS × apex/www, miền phụ, subdomain nền tảng và cache lệch. `infra/vps/smoke.sh` kiểm HTTP → HTTPS tại Caddy.
+  - [x] `nang-luong-solar.<platform>/san-pham?x=1` → 308 `https://nang-luong-solar.net/san-pham?x=1`. `proxy.test.ts` kiểm Location và query lặp.
 - Phụ thuộc: S02, E5-S03 · Agent: Codex · Cỡ: S
 
 ### E9-S05 · Giám sát tên miền & SSL
