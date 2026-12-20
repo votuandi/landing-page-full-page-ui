@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { createPlatformDb, forTenant, createPreviewToken, saveDraft, publishPage, type Prisma } from "@solar/db";
+import { changeSiteDomain, createPlatformDb, forTenant, createPreviewToken, saveDraft, publishPage, type Prisma } from "@solar/db";
 import { sectionRegistry } from "@solar/sections";
 
 const file = resolve("../../tooling/visual/.test-dist/production-fixture.json");
@@ -58,6 +58,17 @@ async function main() {
       else await db.platformSetting.upsert({ where: { key: "features.disabled" }, create: { key: "features.disabled", value: json(saved.disabled) }, update: { value: json(saved.disabled) } });
       await db.tenant.deleteMany({ where: { slug: { in: slugs } } });
       unlinkSync(file);
+    } else if (action === "primary" || action === "primary-error") {
+      const failed = action === "primary-error";
+      const { tenantId, siteId } = failed ? a : saved.sites[1];
+      const provider = failed ? "cloudflare" : "caddy";
+      const hostname = "primary-" + tenantId + ".example.net";
+      const domains = forTenant(db, tenantId).domain;
+      const target = await domains.create({ siteId, hostname, status: "active", sslProvider: provider, verificationToken: randomUUID() });
+      await changeSiteDomain(db, { tenantId, siteId, platformDomain: domain, actorId: null, provider },
+        { operation: "primary", domainId: target.id });
+      if (failed) await domains.update(target.id, { status: "error" });
+      console.log(hostname);
     } else if (action === "publish") {
       const page = (await repo.page.get(a.pageId))!;
       const sections = [];

@@ -17,7 +17,7 @@ export const siteCanUse = (site: { entitlements: SiteEntitlements }) => canUse(s
 export type PageSnapshot = <T>(tenantId: string, work: (repo: TenantRepo) => Promise<T>) => Promise<T>;
 export function createSiteData(repository: (tenantId: string) => TenantRepo, loadDisabled: () => Promise<readonly string[]> = async () => [], contentCache?: Pick<ContentCache, "cached">,
   snapshot: PageSnapshot = (tenantId, work) => withTenantTransaction(getWebDb(), tenantId, work, { isolationLevel: "RepeatableRead" })) {
-  async function loadTenantSite(tenantId: string, siteId: string) {
+  async function loadTenantSite(tenantId: string, siteId: string, preview = false) {
     if (!uuid.test(tenantId) || !uuid.test(siteId)) return null;
     const repo = repository(tenantId);
     const row = await repo.site.first({ where: { id: siteId }, include: { tenant: true } });
@@ -26,7 +26,7 @@ export function createSiteData(repository: (tenantId: string) => TenantRepo, loa
     if (!storedTheme) { console.error("[tenant] theme không tồn tại", { tenantId, siteId }); return null; }
     const theme = themeAllowed(row.tenant.planId, storedTheme.meta.group) ? storedTheme : themes.find(item => themeAllowed(row.tenant.planId, item.meta.group));
     if (!theme) return null;
-    const domain = await repo.domain.first({ where: { siteId, isPrimary: true, status: { in: ["verified", "active"] } } });
+    const domain = await repo.domain.first({ where: { siteId, isPrimary: true, status: { in: preview ? ["verified", "active", "error"] : ["verified", "active"] } } });
     if (!domain || normalizeHost(domain.hostname) !== domain.hostname) return null;
     const context = { tenantId, siteId };
     const profile = parseContent(profileSchema, row.profile, context) ?? profileSchema.parse({});
@@ -88,8 +88,10 @@ export function createSiteData(repository: (tenantId: string) => TenantRepo, loa
   }
   const read = <T>(fn: () => Promise<T>, keyParts: string, tags: string[]) => contentCache ? contentCache.cached(fn, { keyParts, tags }) : fn();
   return {
-    loadTenantSite: async (tenantId: string, siteId: string) => {
-      const site = await read(() => loadTenantSite(tenantId, siteId), cacheKey({ siteId, locale: "vi", mode: "published", parts: ["site", tenantId] }), [tenantTag(tenantId), siteTag(tenantId)]);
+    loadTenantSite: async (tenantId: string, siteId: string, preview = false) => {
+      // A failed primary still identifies the draft's origin. Never share that snapshot with published routes.
+      const site = preview ? await loadTenantSite(tenantId, siteId, true)
+        : await read(() => loadTenantSite(tenantId, siteId), cacheKey({ siteId, locale: "vi", mode: "published", parts: ["site", tenantId] }), [tenantTag(tenantId), siteTag(tenantId)]);
       // Platform kill switches must not be embedded in a tenant's long-lived site entry.
       if (!site) return null;
       const result = { ...site, entitlements: { ...site.entitlements, disabled: disabledFeaturesSchema.parse(await loadDisabled()) } };
@@ -110,8 +112,8 @@ export function selectSiteLocale(locales: ("vi" | "en")[], defaultLocale: string
   return locales.includes(defaultLocale as "vi" | "en") ? defaultLocale as "vi" | "en" : locales[0] ?? "vi";
 }
 /** `requestedLocale` comes from the proxy's path segment (E5-S06), never from cookies, so callers can be cached. */
-export const loadTenantSite = cache(async (tenantId: string, siteId: string, requestedLocale?: string) => {
-  const site = await data.loadTenantSite(tenantId, siteId);
+export const loadTenantSite = cache(async (tenantId: string, siteId: string, requestedLocale?: string, preview = false) => {
+  const site = await data.loadTenantSite(tenantId, siteId, preview);
   if (!site) return null;
   const locale = selectSiteLocale(site.locales, site.locale, requestedLocale);
   return { ...site, locale, context: { ...site.context, locale } };

@@ -104,7 +104,13 @@ Header nội bộ chỉ được proxy đặt trong **request headers**, không 
 Domain chỉ phục vụ khi `verified|active`; domain khác hoặc host lạ trả 404,
 tenant `suspended` trả 403 với `Cache-Control: no-store`. Alias trả 308 tới
 primary của cùng tenant + site, giữ path/query, dùng HTTPS trong production.
-308 có `Cache-Control: public, max-age=300`; ở dev redirect giữ cổng của request.
+Proxy kiểm tra lại alias tại PostgreSQL trước khi gửi 308 với `Cache-Control: no-store` để tránh vòng lặp khi đổi miền.
+Ở dev redirect giữ cổng của request. Subdomain nền tảng phụ gửi thêm `X-Robots-Tag: noindex`.
+Khi không có đích khả dụng, alias trả 503 không lưu cache.
+Bản xem trước có cookie hợp lệ và Draft Mode vẫn đọc cấu hình site trực tiếp từ DB khi miền chính ở trạng thái error.
+Bản công khai chỉ nhận miền chính verified hoặc active. Caddy chuyển HTTP sang HTTPS ở biên.
+Proxy multi-tenant bật HSTS trên HTTPS production sau 7 ngày liên tục ở trạng thái active.
+Lần triển khai đầu, client có thể giữ redirect cũ tới 300 giây.
 Resolver lỗi (kể cả thiếu `DATABASE_URL` khi bật) trả 503 `no-store`, log chi tiết ở server
 và chỉ gửi thông báo chung cho client. Đường dẫn nội bộ bị chặn cả khi viết hoa (`/SITES/x`).
 Trang thường rewrite sang `/sites/<tenantId>/<siteId>/<ctx>/…` (E5-S06); `/api/*` giữ route và nhận header

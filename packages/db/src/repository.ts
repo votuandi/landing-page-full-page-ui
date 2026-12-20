@@ -212,7 +212,7 @@ function platformRepository(db: PlatformDb) {
 
 export type HostRecord = {
   hostname: string; tenantId: string; siteId: string; status: DomainStatus;
-  isPrimary: boolean; tenantStatus: TenantStatus; primaryHost: string | null;
+  isPrimary: boolean; tenantStatus: TenantStatus; primaryHost: string | null; statusSince?: number;
 };
 export type SlugRecord = { tenantId: string; siteId: string; tenantStatus: TenantStatus };
 

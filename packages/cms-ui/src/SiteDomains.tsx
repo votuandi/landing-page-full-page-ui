@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 const statuses = { pending: "Chờ xác minh", verified: "Đã xác minh", active: "Đang hoạt động", error: "Lỗi", removed: "Đã gỡ" };
 type Provider = "caddy" | "cloudflare";
 type Row = {
-  id: string; hostname: string; isPrimary: boolean; platform: boolean; status: keyof typeof statuses;
+  id: string; hostname: string; isPrimary: boolean; primaryWarning?: boolean; platform: boolean; status: keyof typeof statuses;
   sslProvider: Provider; cloudflareProvisioned?: boolean; checkPending: boolean; lastCheckedAt: string | null; verificationToken: string | null;
 };
 type Props = {
@@ -132,6 +132,9 @@ export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp,
           <h2 className="min-w-0 break-all text-lg font-semibold" translate="no">{row.hostname}</h2>
           <span className="rounded-pill bg-bg-tint px-3 py-1 text-sm font-medium" aria-live="polite">{redirectApex(row) ? "Mặc định chuyển hướng sang www" : statuses[row.status]}</span>
         </div>
+        {row.primaryWarning && <p role="alert" className="text-danger">
+          Tên miền chính đã lỗi hơn 24 giờ. {consoleMode ? "Bạn có thể chọn lại tên miền nền tảng làm tên miền chính." : "Liên hệ quản trị viên nền tảng để chuyển về tên miền nền tảng."}
+        </p>}
         <p className="text-sm">{row.isPrimary ? "Tên miền chính" : "Tên miền phụ"}{row.platform && " · Nền tảng (không thể gỡ)"}
           {custom && recommended && !row.isPrimary && consoleMode && " · Đề xuất làm tên miền chính"}</p>
         <p className="text-sm text-fg-muted">SSL · {row.sslProvider === "caddy" ? "Caddy" : "Cloudflare"} · {row.lastCheckedAt

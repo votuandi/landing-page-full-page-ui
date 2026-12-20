@@ -14,7 +14,7 @@ export function tenantRewritePath(request: NextRequest, record: { tenantId: stri
   return `${base}/${formatTenantContext({ locale: cookieLocale(request.cookies.get("solar-locale")?.value), preview })}${pathname}${search}`;
 }
 
-export function createProxy(resolver: { resolve: HostLookup }, { enabled, production = process.env.NODE_ENV === "production" }: { enabled: boolean; production?: boolean }) {
+export function createProxy(resolver: { resolve: HostLookup; fresh?: HostLookup }, { enabled, production = process.env.NODE_ENV === "production" }: { enabled: boolean; production?: boolean }) {
   return async function route(request: NextRequest) {
     const headers = new Headers(request.headers);
     headers.delete("x-tenant-id");
@@ -28,8 +28,10 @@ export function createProxy(resolver: { resolve: HostLookup }, { enabled, produc
     // Same gate as app/(site)/lab/layout.tsx: lab exists in dev or with LAB_ENABLED=true.
     const frameSelf = pathname.startsWith("/lab/") && (!production || process.env.LAB_ENABLED === "true");
     const responseHeaders = securityHeaders({ production, frameAncestors, mediaOrigins: mediaOrigins(), frameSelf });
+    let hsts = !enabled;
     const secure = (response: NextResponse) => {
       for (const [key, value] of Object.entries(responseHeaders)) response.headers.set(key, value);
+      if (!hsts) response.headers.delete("Strict-Transport-Security");
       if (slug) {
         response.headers.set("X-Robots-Tag", "noindex");
         response.headers.set("Cache-Control", "private, no-store");
@@ -47,6 +49,8 @@ export function createProxy(resolver: { resolve: HostLookup }, { enabled, produc
     let record: Awaited<ReturnType<HostLookup>>;
     try {
       record = await resolver.resolve(host);
+      // Two hosts can have snapshots from opposite sides of a primary switch.
+      if (record && !record.isPrimary && !slug && resolver.fresh) record = await resolver.fresh(host);
     } catch (error) {
       console.error("Tenant resolution failed", { host }, error);
       return secure(new NextResponse("Website tạm thời không khả dụng.", { status: 503, headers: { "Cache-Control": "no-store" } }));
@@ -66,14 +70,23 @@ export function createProxy(resolver: { resolve: HostLookup }, { enabled, produc
       if (pathname === "/api" || pathname.startsWith("/api/")) return secure(NextResponse.next({ request: { headers } }));
       return secure(NextResponse.rewrite(new URL(tenantRewritePath(request, record, true), request.url), { request: { headers } }));
     }
-    if (!record.isPrimary && record.primaryHost && record.primaryHost !== host) {
+    const https = (headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.slice(0, -1)) === "https";
+    hsts = https && record.status === "active" && record.statusSince !== undefined &&
+      Date.now() - record.statusSince >= 7 * 86_400_000;
+    if (!record.isPrimary) {
+      if (!record.primaryHost || record.primaryHost === host) return secure(new NextResponse("Tên miền chính tạm thời không khả dụng.", {
+        status: 503, headers: { "Cache-Control": "no-store" },
+      }));
       const primary = normalizeHost(record.primaryHost);
       if (!primary || primary !== record.primaryHost) return missing();
       const protocol = production ? "https:" : request.nextUrl.protocol;
       const port = !production && request.nextUrl.port ? `:${request.nextUrl.port}` : "";
-      return secure(NextResponse.redirect(new URL(`${protocol}//${primary}${port}${pathname}${search}`), {
-        status: 308, headers: { "Cache-Control": "public, max-age=300" },
-      }));
+      const platform = normalizeHost(process.env.PLATFORM_DOMAIN ?? null);
+      const redirect = NextResponse.redirect(new URL(`${protocol}//${primary}${port}${pathname}${search}`), {
+        status: 308, headers: { "Cache-Control": "no-store" },
+      });
+      if (platform && host.endsWith("." + platform)) redirect.headers.set("X-Robots-Tag", "noindex");
+      return secure(redirect);
     }
     headers.set("x-tenant-id", record.tenantId);
     headers.set("x-site-id", record.siteId);

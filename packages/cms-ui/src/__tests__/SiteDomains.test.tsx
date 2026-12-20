@@ -139,3 +139,9 @@ test("Cloudflare redirect apex stops polling once www is active, except on manua
     } finally { view.unmount(); }
   }
 });
+
+test("persistent primary failure explains manual recovery", () => {
+  const html = renderToStaticMarkup(<SiteDomains {...props} rows={[{ ...row, isPrimary: true, status: "error", primaryWarning: true }]} />);
+  assert.match(html, /lỗi hơn 24 giờ/);
+  assert.match(html, /tên miền nền tảng/);
+});

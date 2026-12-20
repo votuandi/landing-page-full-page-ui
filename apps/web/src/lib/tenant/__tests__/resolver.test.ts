@@ -117,3 +117,18 @@ test("memory has a 10,000 entry limit and cached lookup p95 is below 5ms", async
   t.diagnostic(`memory resolution p95: ${p95.toFixed(4)} ms (10,000 hits)`);
   assert.ok(p95 <= 5);
 });
+
+test("a primary switch reaches warm caches by second 60 even without pub/sub", async () => {
+  const { store } = shared();
+  let time = 0, current = record;
+  const connect = () => createHostResolver({ lookup: async () => current, store, now: () => time });
+  const a = connect(), b = connect();
+  await a.resolve(record.hostname);
+  current = { ...record, isPrimary: false, primaryHost: "new.localhost", statusSince: 1 };
+  time = 59_999;
+  assert.deepEqual(await b.resolve(record.hostname), record);
+  assert.deepEqual(await b.fresh(record.hostname), current);
+  time = 60_000;
+  assert.deepEqual(await a.resolve(record.hostname), current);
+  assert.deepEqual(await b.resolve(record.hostname), current);
+});

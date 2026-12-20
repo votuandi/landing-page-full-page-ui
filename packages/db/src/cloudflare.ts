@@ -29,7 +29,7 @@ export function cloudflareRepository(db: PlatformDb) {
       });
       return rows.map(row => ({ ...row, platform }));
     }),
-    async sync({ platform, ...row }: Candidate & { platform: string }, reconcile: (current: Candidate & Attempt) => Promise<Result | undefined>) {
+    async sync({ platform: _platform, ...row }: Candidate & { platform: string }, reconcile: (current: Candidate & Attempt) => Promise<Result | undefined>) {
       const disabled = await loadDisabledFeatures(db);
       const { tenantId, siteId, id, hostname } = row;
       // Same lock order as changeSiteDomain. Keep the bounded provider request inside
@@ -44,7 +44,7 @@ export function cloudflareRepository(db: PlatformDb) {
           orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { action: true },
         });
         let postPending = !!latest && latest.action === "domain.cf.post";
-        const next = await reconcile({ ...row, postPending,
+        let next = await reconcile({ ...row, postPending,
           // Commit the intent on a separate connection BEFORE sending. A timeout or
           // rollback of this transaction must not release a possibly live hostname.
           async beginPost() {
@@ -66,15 +66,12 @@ export function cloudflareRepository(db: PlatformDb) {
           await tx.domain.deleteMany({ where: { ...where, status: "removed", isPrimary: false } });
         } else {
           if (current.isPrimary && next && next.status !== "active") {
-            const domains = await tx.domain.findMany({ where: { tenantId, siteId },
-              select: { id: true, hostname: true, status: true } });
-            const fallback = domains.find(item => item.hostname === current.tenant.slug + "." + platform &&
-              (item.status === "active" || item.status === "verified"));
-            if (fallback) {
-              await tx.domain.updateMany({ where, data: { isPrimary: false } });
-              await tx.domain.updateMany({ where: { tenantId, siteId, id: fallback.id }, data: { isPrimary: true } });
-              hosts = domains.map(item => item.hostname);
-            }
+            // Preserve the selection and the outage start across repeated pending SSL polls.
+            next = { ...next, status: "error" };
+          }
+          if (current.isPrimary && next && current.status !== next.status) {
+            const domains = await tx.domain.findMany({ where: { tenantId, siteId }, select: { hostname: true } });
+            hosts = domains.map(item => item.hostname);
           }
           await tx.domain.updateMany({ where, data: { ...next, lastCheckedAt: new Date(), checkRequestedAt: null,
             verifiedAt: next?.status === "active" && !current.verifiedAt ? new Date() : undefined } });
