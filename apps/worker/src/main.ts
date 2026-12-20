@@ -26,7 +26,7 @@ const billing = startBillingCron(forPlatform(db).billing);
 const cloudflare = startCloudflare(db, env);
 const shutdown = new AbortController();
 const monitor = domains || cloudflare ? every(interval, now => monitorDomains(forPlatform(db).domainMonitor,
-  { platform: env.PLATFORM_DOMAIN!, provider: env.DOMAIN_PROVIDER, ip: env.VPS_IP }, now, undefined, shutdown.signal), "start") : null;
+  { platform: env.PLATFORM_DOMAIN!, provider: env.DOMAIN_PROVIDER, ip: env.VPS_IP, apexIps: env.CLOUDFLARE_APEX_IPS }, now, undefined, shutdown.signal), "start") : null;
 const sectionCleanup = every(6 * 60 * 60_000, () => forPlatform(db).sectionContents.purgeRemoved({ now: new Date() }));
 const media = createMediaRuntime(db);
 const mediaCleanup = every(60 * 60_000, media.cleanup);

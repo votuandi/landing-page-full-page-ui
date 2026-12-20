@@ -34,6 +34,27 @@ Script dọn container và khóa sau khi chạy. DNS, DCV và chứng chỉ edge
    vào `CLOUDFLARE_APEX_HOSTS` của worker (phân cách bằng dấu phẩy) sau khi xác nhận CNAME flattening
    tới cùng đích hoặc Apex Proxying theo cấu hình Cloudflare. Khởi động lại worker khi đổi env.
 
+## Apex Proxying
+
+Trước khi triển khai bản worker có giám sát, rà soát cả các miền đã active dùng
+[Apex Proxying](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/start/advanced-settings/apex-proxying/).
+Khai báo IPv4 tĩnh được cấp hoặc BYOIP theo từng tên trong cấu hình worker. Lấy IP từ cấu hình
+Cloudflare đã xác nhận. Không sao chép từ kết quả DNS của khách. Ví dụ với hai IP cho cùng một apex
+
+```dotenv
+CLOUDFLARE_APEX_HOSTS=example.com,example.net
+CLOUDFLARE_APEX_IPS=example.com=192.0.2.10,example.com=192.0.2.11
+```
+
+Worker kiểm tra ngay khi khởi động. Mỗi tên có IP riêng phải có mặt trong cả hai biến, chỉ dùng
+bản ghi A và mọi IPv4 trả về phải thuộc danh sách của tên đó. Khi đổi IP, thêm IP mới và khởi động lại
+worker trước khi đổi DNS. Gỡ IP cũ sau khi hết TTL. Worker dùng cùng quy tắc để khôi phục miền lỗi và
+chỉ thử TLS tới IP đã kiểm tra. Chưa hỗ trợ đích chỉ có IPv6.
+
+Tên không khai báo IP riêng (example.net trong ví dụ) vẫn dùng CNAME hoặc flattening về
+`sites.<PLATFORM_DOMAIN>`. Thiếu cấu hình IP riêng có thể khiến worker đánh dấu nhầm miền là
+`error`. Bổ sung cấu hình và khởi động lại worker để đồng bộ sau khi DNS, hostname và SSL hợp lệ.
+
 ## Kiểm staging và hoàn tác
 
 Ghi SHA và thời điểm thay DNS. Đợi hostname và SSL đều active. Với từng tên www và apex được proxy,

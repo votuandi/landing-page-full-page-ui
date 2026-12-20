@@ -149,7 +149,9 @@ Cấu hình origin và DNS theo [hướng dẫn triển khai](../../infra/cloudf
 Worker chạy ngay, sau đó nghỉ một phút giữa các trang tối đa 100 bản ghi. Mỗi lần chỉ có một lượt.
 Chỉ đăng ký www khi TXT _solar-verify của apex khớp. Mặc định chuyển hướng apex tại nhà cung cấp DNS.
 Chỉ thêm apex chính xác vào `CLOUDFLARE_APEX_HOSTS` (phân tách bằng dấu phẩy) sau khi kiểm tra
-flattening hoặc Apex Proxying trỏ đúng đích. Xóa tên khỏi danh sách chỉ chặn cấp mới.
+flattening hoặc Apex Proxying trỏ đúng đích. Với Apex Proxying, trước khi triển khai worker hãy khai báo
+`CLOUDFLARE_APEX_IPS` theo [hướng dẫn triển khai](../../infra/cloudflare/README.md#apex-proxying).
+Giữ tên trong danh sách khi còn dùng IP riêng. Với flattening, xóa tên khỏi danh sách chỉ chặn cấp mới.
 [API Custom Hostnames](https://developers.cloudflare.com/api/resources/custom_hostnames/methods/create/)
 dùng HTTP DCV. Tên miền ở trạng thái chờ tới khi cả hostname và SSL đều active.
 Nếu hostname bị xóa trên Cloudflare, worker chuyển sang lỗi. Đổi primary nếu cần, gỡ cặp rồi thêm lại
@@ -180,7 +182,8 @@ Cùng một cảnh báo cho cùng miền và nhóm nhận được gộp trong m
 
 - Caddy kiểm A của apex và CNAME www tới `sites.<platform>`. Cloudflare kiểm CNAME tới cùng đích hoặc
   các địa chỉ A sau flattening đều thuộc tập IPv4 hiện tại của đích. Nếu edge trả tập IP khác nhau theo
-  vị trí, cần kiểm lại DNS từ worker. Không kiểm AAAA. Lỗi DNS tạm thời được thử lại vào lượt quét sau.
+  vị trí, cần kiểm lại DNS từ worker. Với Apex Proxying, mọi địa chỉ A phải nằm trong danh sách
+  IPv4 riêng của chính apex đó. Không kiểm AAAA. Lỗi DNS tạm thời được thử lại vào lượt quét sau.
 - DNS sai chuyển miền sang error, giữ nguyên miền chính. Sửa bản ghi rồi yêu cầu kiểm tra lại với Caddy.
   Nếu Cloudflare ngừng xác nhận một miền đang active, lượt đồng bộ chuyển sang error và cảnh báo ngay.
   Cloudflare cần DNS đúng và trạng thái hostname lẫn SSL active để khôi phục.

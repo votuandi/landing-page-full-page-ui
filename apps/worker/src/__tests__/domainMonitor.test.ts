@@ -74,3 +74,22 @@ test("DNS drift reaches persistence by the next half-day scan, including after f
   }, caddy, interval, async name => inspect(name, caddy, interval, async () => false, async () => assert.fail()));
   assert.ok(recorded);
 });
+
+test("Apex Proxying accepts only dedicated IPv4 for this host and recovers after DNS correction", async () => {
+  const config = { ...cf, apexIps: "example.com=192.0.2.10, example.com=192.0.2.11, other.test=192.0.2.20" };
+  let ips = ["192.0.2.20"];
+  const dns = { resolveCname: failure("ENODATA"), resolve4: async (name: string) => name === "sites.solar.test" ? [caddy.ip] : ips };
+  const route = () => checkRoute(host, config, dns);
+  assert.equal(await route(), false);
+  ips = ["192.0.2.10", "192.0.2.30"];
+  assert.equal(await route(), false);
+  ips = ["192.0.2.11", "192.0.2.10"];
+  assert.equal(await route(), ips[0]);
+  assert.equal(await checkRoute(www, config, dns), false);
+  assert.equal(await checkRoute("another.test", config, dns), false);
+  const result = await inspect(host, config, 0, route, async (_, ip) => {
+    assert.equal(ip, "192.0.2.11");
+    return 99 * day;
+  }, async () => undefined);
+  assert.deepEqual(result, { reasons: [], dnsWrong: false });
+});

@@ -9,6 +9,7 @@ type Config = {
   CLOUDFLARE_ZONE_ID?: string;
   CLOUDFLARE_API_TOKEN?: string;
   CLOUDFLARE_APEX_HOSTS?: string;
+  CLOUDFLARE_APEX_IPS?: string;
   CLOUDFLARE_METADATA?: string;
 };
 type Row = { postPending: boolean; beginPost(): Promise<void>; rejectPost(): Promise<void>; id: string; hostname: string; verificationToken: string; status: string; cfHostnameId: string | null };
@@ -84,7 +85,7 @@ export function startCloudflare(db: PlatformDb, env: Config) {
     for (const row of rows) {
       try {
         const recovered = row.status === "error" && row.cfHostnameId !== null &&
-          Boolean(await checkRoute(row.hostname, { platform: env.PLATFORM_DOMAIN!, provider: "cloudflare" }));
+          Boolean(await checkRoute(row.hostname, { platform: env.PLATFORM_DOMAIN!, provider: "cloudflare", apexIps: env.CLOUDFLARE_APEX_IPS }));
         await cf.sync(row, current => reconcile(env, current, fetch, undefined, recovered));
       }
       catch { console.warn("[worker] Không đồng bộ được Cloudflare", row.id); }

@@ -2,7 +2,7 @@ import { Resolver } from "node:dns/promises";
 import { connect } from "node:tls";
 import { customHost } from "./domainServer.ts";
 
-type Config = { platform: string; provider: "cloudflare" | "caddy"; ip?: string };
+type Config = { platform: string; provider: "cloudflare" | "caddy"; ip?: string; apexIps?: string };
 const day = 86_400_000;
 export const interval = day / 2;
 const resolver = new Resolver({ timeout: 2500, tries: 2 });
@@ -27,6 +27,14 @@ export async function checkRoute(host: string, config: Config,
     const aliases = await answers(dns.resolveCname(host));
     if (aliases.length && (aliases.length !== 1 || aliases[0].toLowerCase().replace(/\.$/, "") !== target)) return false;
     if (config.provider === "caddy") return aliases.length ? config.ip : false;
+    // Apex Proxying can use dedicated addresses unrelated to the fallback origin.
+    const dedicated = config.apexIps?.split(",").map(entry => entry.trim().split("="))
+      .filter(([name]) => name === host).map(([, ip]) => ip);
+    if (dedicated?.length) {
+      if (aliases.length) return false;
+      const ips = await answers(dns.resolve4(host));
+      return ips.length && ips.every(ip => dedicated.includes(ip)) ? ips[0] : false;
+    }
     const trusted = await dns.resolve4(target);
     if (!trusted.length) return;
     if (!aliases.length) {
