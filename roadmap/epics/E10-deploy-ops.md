@@ -18,7 +18,7 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
   [x] Container chạy với `read_only: true` (trừ thư mục tạm/khi dùng storage local) — `infra/docker/smoke.sh` (web 242,8 MB, khởi động ~2,9 s).
 - Agent: Codex · Cỡ: M
 
-### E10-S02 · Môi trường VPS: compose + Caddy
+### E10-S02 · Môi trường VPS: compose + Caddy ✅ · PR [#101](https://github.com/votuandi/landing-page-full-page-ui/pull/101)
 **Là** chủ dự án, **tôi muốn** chạy toàn bộ nền tảng trên một VPS giá rẻ, **để** chi phí thấp giai đoạn đầu.
 - **Chi tiết**: `infra/vps/docker-compose.yml`: `caddy` (on-demand TLS, phục vụ media local qua `file_server` tại
   `media.<platform>`), `web` ×2 bản sao, `admin` (`*.admin.<platform>`), `console` (`console.<platform>`, D17), `worker`
@@ -35,6 +35,10 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
     [Smoke Compose](../../infra/vps/smoke-compose.sh) trên Linux, web 8d5fb5f → 5faafa8, giữ nguyên
     các image khác. Thay hai replica từ 15:59:15 đến 16:00:04 UTC+7 ngày 20/12/2026. k6 2 VU
     trong 90 giây, 441/441 HTTP 200 đúng nội dung, 0 lỗi kết nối, 0 lỗi 5xx, p95 245,99 ms.
+- **Bằng chứng bổ sung**: k6 trên VM 4 vCPU/8 GiB với 5 VU trong 240 giây, 200 host riêng biệt,
+  1.410/1.410 GET trang chủ demo đúng nội dung, p95 1,17 giây. Sau khi dừng web2 và deploy lại,
+  cả hai replica healthy và demo trả 200. [Workspace](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50605107767)
+  và [Images](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50605107705) qua trên `4c344b4`.
 - Phụ thuộc: S01, S09, E9-S02 · Agent: Codex · Cỡ: L
 
 ### E10-S03 · Cache ISR dùng chung (Redis) ✅ · PR [#69](https://github.com/votuandi/landing-page-full-page-ui/pull/69)
