@@ -106,7 +106,9 @@ tenant `suspended` trả 403 với `Cache-Control: no-store`. Alias trả 308 t�
 primary của cùng tenant + site, giữ path/query, dùng HTTPS trong production.
 Proxy kiểm tra lại alias tại PostgreSQL trước khi gửi 308 với `Cache-Control: no-store` để tránh vòng lặp khi đổi miền.
 Ở dev redirect giữ cổng của request. Subdomain nền tảng phụ gửi thêm `X-Robots-Tag: noindex`.
-Khi không có đích khả dụng, alias trả 503 không lưu cache. Caddy chuyển HTTP sang HTTPS ở biên.
+Khi không có đích khả dụng, alias trả 503 không lưu cache.
+Bản xem trước có cookie hợp lệ và Draft Mode vẫn đọc cấu hình site trực tiếp từ DB khi miền chính ở trạng thái error.
+Bản công khai chỉ nhận miền chính verified hoặc active. Caddy chuyển HTTP sang HTTPS ở biên.
 Proxy multi-tenant bật HSTS trên HTTPS production sau 7 ngày liên tục ở trạng thái active.
 Lần triển khai đầu, client có thể giữ redirect cũ tới 300 giây.
 Resolver lỗi (kể cả thiếu `DATABASE_URL` khi bật) trả 503 `no-store`, log chi tiết ở server

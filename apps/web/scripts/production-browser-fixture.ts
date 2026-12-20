@@ -58,12 +58,16 @@ async function main() {
       else await db.platformSetting.upsert({ where: { key: "features.disabled" }, create: { key: "features.disabled", value: json(saved.disabled) }, update: { value: json(saved.disabled) } });
       await db.tenant.deleteMany({ where: { slug: { in: slugs } } });
       unlinkSync(file);
-    } else if (action === "primary") {
-      const { tenantId, siteId } = saved.sites[1];
+    } else if (action === "primary" || action === "primary-error") {
+      const failed = action === "primary-error";
+      const { tenantId, siteId } = failed ? a : saved.sites[1];
+      const provider = failed ? "cloudflare" : "caddy";
       const hostname = "primary-" + tenantId + ".example.net";
-      const target = await forTenant(db, tenantId).domain.create({ siteId, hostname, status: "active", verificationToken: randomUUID() });
-      await changeSiteDomain(db, { tenantId, siteId, platformDomain: domain, actorId: null, provider: "caddy" },
+      const domains = forTenant(db, tenantId).domain;
+      const target = await domains.create({ siteId, hostname, status: "active", sslProvider: provider, verificationToken: randomUUID() });
+      await changeSiteDomain(db, { tenantId, siteId, platformDomain: domain, actorId: null, provider },
         { operation: "primary", domainId: target.id });
+      if (failed) await domains.update(target.id, { status: "error" });
       console.log(hostname);
     } else if (action === "publish") {
       const page = (await repo.page.get(a.pageId))!;

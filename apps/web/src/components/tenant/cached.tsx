@@ -15,7 +15,7 @@ import { tenantMediaResolver } from "@/lib/tenant/media";
 import { AbTestContent } from "./AbTestContent";
 
 async function cachedSite({ tenantId, siteId, locale, disabled, preview, themeId }: Key) {
-  const site = await loadTenantSite(tenantId, siteId, locale);
+  const site = await loadTenantSite(tenantId, siteId, locale, preview);
   if (!site) throw new Error(`[tenant] site ${siteId} vanished inside a cached render`);
   const snapshot = { ...site, entitlements: { ...site.entitlements, disabled: JSON.parse(disabled) as TenantSite["entitlements"]["disabled"] } };
   return preview ? applyPreviewTheme(snapshot, themeId) : snapshot;

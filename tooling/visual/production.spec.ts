@@ -248,4 +248,24 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
     await checkSeo({ ...b, host });
     expect(Date.now() - start).toBeLessThanOrEqual(60_000);
   });
+
+  test("private draft preview survives a failed primary while public aliases stay unavailable", async ({ request }) => {
+    const a = sites[0];
+    fixture("draft-offline");
+    const host = fixture("primary-error");
+    await invalidate(request, [`tenant:${a.tenantId}`], [a.host, host]);
+    const preview = { ...a, host: a.host.replace(".solar.", ".preview.solar.") };
+    const entry = await request.get(`http://localhost:3210/api/preview?token=${fixture("token")}`, { headers: { Host: preview.host }, maxRedirects: 0 });
+    expect(entry.status()).toBe(307);
+    const cookie = entry.headersArray().filter(header => header.name.toLowerCase() === "set-cookie").map(header => header.value.split(";")[0]).join("; ");
+    expect((await html(request, preview)).status).toBe(401);
+    const draft = await html(request, preview, "/", cookie);
+    expect(draft.status).toBe(200);
+    expect(draft.headers["cache-control"]).toContain("private");
+    expect(draft.headers["cache-control"]).toContain("no-store");
+    expect(draft.headers["x-robots-tag"]).toBe("noindex");
+    expect(main(draft.body)).toContain("A draft body offline");
+    expect((await html(request, a, "/", cookie)).status).toBe(503);
+    expect((await html(request, { ...a, host }, "/", cookie)).status).toBe(404);
+  });
 });

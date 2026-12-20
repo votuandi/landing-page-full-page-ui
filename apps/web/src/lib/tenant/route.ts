@@ -23,7 +23,7 @@ export const tenantRoute = cache(async (tenantId: string, siteId: string, ctx: s
   // Request-time route (approved blocking): the process data cache reads the clock outside `"use cache"` scopes.
   await connection();
   if (context.preview && !(await draftMode()).isEnabled) notFound();
-  let site = await loadTenantSite(tenantId, siteId, context.locale === "auto" ? undefined : context.locale);
+  let site = await loadTenantSite(tenantId, siteId, context.locale === "auto" ? undefined : context.locale, context.preview);
   if (!site) notFound();
   if (context.preview) site = applyPreviewTheme(site, (await cookies()).get("solar-preview-theme")?.value);
   return { site, preview: context.preview };

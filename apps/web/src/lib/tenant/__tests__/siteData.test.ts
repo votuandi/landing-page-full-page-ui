@@ -190,3 +190,11 @@ test("process cache dedupes pages/sites and keeps platform kill switches indepen
   assert.equal(siteCanUse((await data.loadTenantSite(tenantId, siteId))!)("shorts"), false);
   await memory.invalidate([tenantTag(tenantId)]); await data.loadPublishedPage(tenantId, siteId, ""); assert.equal(pageReads, 3);
 });
+
+test("preview accepts an error primary without reading or populating the published cache", async () => {
+  const repository = repo({ domain: { first: async ({ where }: { where: { status: { in: string[] } } }) =>
+    where.status.in.includes("error") ? { hostname: "offline.example.net" } : null } });
+  const preview = createSiteData(() => repository, undefined, { cached: async () => { throw Error("Shared cache accessed"); } });
+  assert.equal((await preview.loadTenantSite(tenantId, siteId, true))?.primaryHost, "offline.example.net");
+  assert.equal(await createSiteData(() => repository).loadTenantSite(tenantId, siteId), null);
+});
