@@ -1,3 +1,4 @@
+import { startDomains } from "./domains.ts";
 import { startCloudflare } from "./cloudflare.ts";
 import { createPlatformDb, forPlatform, POOL_BUDGET, findLeadSender, demoteSendingDomain } from "@solar/db";
 import { loadEnv, workerEnv } from "@solar/env";
@@ -13,6 +14,8 @@ import { createMediaRuntime } from "./mediaRuntime.ts";
 
 const env = loadEnv(workerEnv);
 const db = createPlatformDb({ pool: POOL_BUDGET.worker });
+const domains = env.DOMAIN_PROVIDER === "caddy" && env.PLATFORM_DOMAIN && env.VPS_IP
+  ? await startDomains(forPlatform(db).domains.verification(env.PLATFORM_DOMAIN), { platform: env.PLATFORM_DOMAIN, ip: env.VPS_IP }) : null;
 const send: MailSender = (mail, key) => sendMail(mail, key, env);
 const emailConfigured = Boolean(env.RESEND_API_KEY && env.MAIL_FROM);
 if (!emailConfigured) console.warn("[worker] Thiếu RESEND_API_KEY / MAIL_FROM: notify chỉ ghi metadata; mail.send sẽ retry.");
@@ -44,5 +47,5 @@ const worker = startWorker({
 console.log("[worker] đang chạy");
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.once(signal, () => void Promise.all([worker.stop(), cloudflare?.stop(), overrideExpiry.stop(), billing.stop(), sectionCleanup.stop(), mediaCleanup.stop(), mediaOrphans.stop()]).then(() => db.$disconnect()).then(() => process.exit(0)));
+  process.once(signal, () => void Promise.all([worker.stop(), domains?.stop(), cloudflare?.stop(), overrideExpiry.stop(), billing.stop(), sectionCleanup.stop(), mediaCleanup.stop(), mediaOrphans.stop()]).then(() => db.$disconnect()).then(() => process.exit(0)));
 }

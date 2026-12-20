@@ -48,8 +48,7 @@ export const webEnv = z.object({ ...common, ...preview,
 }).superRefine((env, ctx) => {
   if (env.MULTI_TENANT === "1" && !env.DATABASE_URL) ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "bắt buộc khi MULTI_TENANT=1" });
 });
-export const workerEnv = z.object({ ...common,
-  DOMAIN_PROVIDER: dns.DOMAIN_PROVIDER, PLATFORM_DOMAIN: optional(domain),
+export const workerEnv = z.object({ ...common, ...dns, PLATFORM_DOMAIN: optional(domain),
   CLOUDFLARE_ZONE_ID: optional(text.regex(/^[0-9a-f]{32}$/i, "zone ID không hợp lệ")),
   CLOUDFLARE_API_TOKEN: optional(text.regex(/^\S+$/, "token không hợp lệ")), CLOUDFLARE_METADATA: bool,
   CLOUDFLARE_APEX_HOSTS: optional(text.refine(list => list.split(",").every(host => domain.safeParse(host.trim()).success), "danh sách apex không hợp lệ")),

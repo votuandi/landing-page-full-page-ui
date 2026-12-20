@@ -23,7 +23,7 @@ type Scope = {
   platformDomain: string; provider: "caddy" | "cloudflare";
 };
 type Command = { operation: "add"; hostname: string } | { operation: "check" | "primary" | "remove"; domainId: string };
-const platformHost = (host: string, platform: string) =>
+export const platformHost = (host: string, platform: string) =>
   host === platform || host.endsWith("." + platform) || host === "localhost" || host.endsWith(".localhost");
 
 export function normalizeApex(raw: string, platform: string) {

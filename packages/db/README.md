@@ -460,3 +460,9 @@ website qua repository tenant. `updateMediaMeta` lưu alt/focal mặc định; a
 invalidation nếu public. Caller dọn object gốc/variants sau commit; lỗi storage không phục hồi hàng đã xóa (E8-S06 dọn tiếp).
 **Giới hạn đã biết:** JSON trong section/collection/profile giữ UUID cũ sau xóa có xác nhận. Những nơi này sẽ mất ảnh;
 biên tập viên phải chọn ảnh thay thế. Luồng quarantine dùng cancel upload hiện hữu.
+
+`forPlatform(db).domains.verification(platformDomain)` phục vụ worker Caddy. Kết quả kiểm
+DNS/TLS chỉ được ghi nếu phiên bản, token và chủ sở hữu vẫn khớp. Gọi `release` với
+`tenantId`, `siteId`, `domainId` và `actorId` của quản trị viên nền tảng để xóa cặp
+apex/www sau khi đổi miền chính. Lần thêm sau tạo token mới. Audit và outbox invalidation
+được ghi trong cùng giao dịch khi đổi trạng thái hoặc gỡ miền.

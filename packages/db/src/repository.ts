@@ -1,3 +1,4 @@
+import { domainVerification } from "./domainVerification.ts";
 import { cloudflareRepository } from "./cloudflare.ts";
 import { platformAdmins } from "./platformAdmins.ts";
 import { collectRefs, collectionSchemas, migrateSectionData, sectionRegistry } from "@solar/sections";
@@ -180,6 +181,7 @@ function platformRepository(db: PlatformDb) {
   return {
     cloudflare: cloudflareRepository(db),
     domains: {
+      verification: (platform: string) => domainVerification(db, platform),
       sites: (actorId: string) => client.$transaction(async tx => {
         await tx.auditLog.create({ data: { actorType: "platform_admin", actorId, action: "domain.sites", entity: "Site" } });
         const sites = await tx.site.findMany({ select: { id: true, name: true, tenantId: true, tenant: { select: { slug: true } } }, orderBy: { name: "asc" } });
