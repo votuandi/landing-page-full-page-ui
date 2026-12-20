@@ -91,7 +91,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **Đã merge** `2e70413`. [Workspace 50569531929](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50569531929) và [Images 50569531891](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50569531891) qua trên `f2f10a8`. Local qua 901/901 test tích hợp, production 9/9 và journey 6/6. Khi miền chính lỗi, preview đã xác thực vẫn hiển thị bản nháp và miền phụ công khai trả 503.
 - Phụ thuộc: S02, E5-S03 · Agent: Codex · Cỡ: S
 
-### E9-S05 · Giám sát tên miền & SSL
+### E9-S05 · Giám sát tên miền & SSL ✅ · PR [#100](https://github.com/votuandi/landing-page-full-page-ui/pull/100)
 - **Chi tiết**: job ngày kiểm DNS vẫn trỏ đúng, cert còn > 14 ngày, tên miền sắp hết hạn đăng ký (WHOIS/RDAP nếu có) →
   cảnh báo cho owner (email/Telegram) và super admin.
 - **AC**:
@@ -99,4 +99,5 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **Bằng chứng local** trong `domainMonitor.test.ts`, `domainMonitor.int.test.ts`, `cloudflare.int.test.ts` và `notify.test.ts`.
   Thử thêm với hai tenant trên PostgreSQL và DNS giả lập trỏ sai ở lượt quét sau 12 giờ. Miền chuyển `error`,
   Outbox gửi đến bộ gửi thư giả lập cho đúng owner và quản trị viên đang hoạt động. Chưa đo thời gian giao thư thực tế.
+- **Đã merge** `d19c599`. [Workspace 50586703924](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50586703924) qua audit, verify, db và admin trên `2af7563`. Local qua 911/911 test tích hợp. Trước khi triển khai Apex Proxying, [khai báo IP riêng theo từng miền](../../infra/cloudflare/README.md#apex-proxying).
 - Phụ thuộc: S02 · Agent: Codex · Cỡ: S
