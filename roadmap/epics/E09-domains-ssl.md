@@ -79,7 +79,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 - **AC2 hoãn** vì chưa có tên miền staging. Trước khi triển khai Cloudflare, kiểm HTTPS thật cho cả www và apex, thời gian cấp và kiểm tra gọi thẳng origin theo `infra/cloudflare/README.md`. Chỉ tick sau khi có bằng chứng.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
-### E9-S04 · Tên miền chính, www và chuyển hướng
+### E9-S04 · Tên miền chính, www và chuyển hướng ✅ · PR [#99](https://github.com/votuandi/landing-page-full-page-ui/pull/99)
 - **Chi tiết**: chọn tên miền chính (console S01, chỉ khi `active`); tên miền khác + `www`/không `www` + subdomain nền tảng
   → 308 về chính, giữ nguyên path và query; HSTS bật sau khi `active` 7 ngày; HTTP → HTTPS. Canonical, sitemap, OG chuyển
   sang tên miền chính mới (E5-S08) và `noindex` của subdomain nền tảng theo D21 §3. Tên miền chính bị lỗi (`error`) quá
@@ -88,6 +88,7 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
   - [x] Đổi tên miền chính có hiệu lực ≤ 60 s. `resolver.test.ts` kiểm hạn 60 s khi mất pub/sub. `production.spec.ts` kiểm chuyển hướng, canonical, OG và sitemap sau invalidation trong 1,5 s ở local.
   - [x] Không có vòng lặp redirect. `proxy.test.ts` kiểm HTTP/HTTPS × apex/www, miền phụ, subdomain nền tảng và cache lệch. `infra/vps/smoke.sh` kiểm HTTP → HTTPS tại Caddy.
   - [x] `nang-luong-solar.<platform>/san-pham?x=1` → 308 `https://nang-luong-solar.net/san-pham?x=1`. `proxy.test.ts` kiểm Location và query lặp.
+- **Đã merge** `2e70413`. [Workspace 50569531929](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50569531929) và [Images 50569531891](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50569531891) qua trên `f2f10a8`. Local qua 901/901 test tích hợp, production 9/9 và journey 6/6. Khi miền chính lỗi, preview đã xác thực vẫn hiển thị bản nháp và miền phụ công khai trả 503.
 - Phụ thuộc: S02, E5-S03 · Agent: Codex · Cỡ: S
 
 ### E9-S05 · Giám sát tên miền & SSL
