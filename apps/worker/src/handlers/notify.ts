@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { forTenant, type OutboxJob, type PlatformDb } from "@solar/db";
+import { forPlatform, forTenant, type OutboxJob, type PlatformDb } from "@solar/db";
 import { ChannelError, notifyMail, type MailSender } from "@solar/leads";
 import { PermanentError } from "../loop.ts";
 
@@ -21,6 +21,7 @@ export function createNotify({ notifier }: { notifier: Notifier }) {
 /** Development fallback: record only delivery metadata, never recipient addresses or payload. */
 export function createLogNotifier(db: PlatformDb, repository = forTenant): Notifier {
   return { async send({ tenantId, kind, idempotencyKey }) {
+    if (kind === "domain-warning-admin") return console.log("[notify]", { tenantId, kind, idempotencyKey });
     const owners = await repository(db, tenantId).siteUser.list({ where: { role: "owner", status: { not: "disabled" } }, select: { id: true, email: true, contactPhone: true } });
     console.log("[notify]", { tenantId, kind, idempotencyKey,
       owners: owners.map(owner => ({ id: owner.id, hasEmail: Boolean(owner.email), hasContactPhone: Boolean(owner.contactPhone) })),
@@ -35,16 +36,18 @@ const notificationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("domain-warning"), payload: z.object({ hostname: z.string().min(1).max(253), reason: z.string().min(1).max(2000) }) }),
 ]);
 
-export function createEmailNotifier(db: PlatformDb, send: MailSender, repository = forTenant): Notifier {
+export function createEmailNotifier(db: PlatformDb, send: MailSender, repository = forTenant,
+  admins = (tenantId: string) => forPlatform(db).domainMonitor.admins(tenantId)): Notifier {
   return { async send({ tenantId, kind, payload, idempotencyKey }) {
-    const parsed = notificationSchema.safeParse({ kind, payload });
+    const admin = kind === "domain-warning-admin";
+    const parsed = notificationSchema.safeParse({ kind: admin ? "domain-warning" : kind, payload });
     if (!parsed.success) throw new PermanentError("Notification: loại hoặc payload không hợp lệ");
-    const owners = await repository(db, tenantId).siteUser.list({
+    const recipients = admin ? await admins(tenantId) : await repository(db, tenantId).siteUser.list({
       where: { role: "owner", status: { not: "disabled" }, email: { not: null } },
       select: { id: true, email: true, tenant: { select: { name: true } } }, orderBy: { id: "asc" },
     });
     let sent = 0;
-    for (const owner of owners) {
+    for (const owner of recipients) {
       if (!owner.email) continue;
       const mail = notifyMail(parsed.data.kind, parsed.data.payload, owner.tenant.name)!;
       try {
@@ -55,6 +58,6 @@ export function createEmailNotifier(db: PlatformDb, send: MailSender, repository
         throw error;
       }
     }
-    if (!sent) console.log("[notify] không có owner nhận email", { tenantId, kind, idempotencyKey, owners: owners.length });
+    if (!sent) console.log("[notify] không có người nhận email", { tenantId, kind, idempotencyKey, recipients: recipients.length });
   } };
 }

@@ -113,7 +113,7 @@ Ngày hết hạn null không bị billing xử lý. Xem [thanh toán thủ côn
 Giữ key `auth:<tokenId>`; link quá TTL 72 giờ / 1 giờ / 15 phút từ createdAt được bỏ qua rồi hoàn tất.
 Topic này bật `redact`: khi done/dead, payload thành `{redacted:true}` với cùng điều kiện lease; khi retry vẫn giữ
 payload. Lead và topic khác không đổi. Không gửi lại job auth đã redact, hãy yêu cầu link mới.
-`notify.domain-warning` dùng `{tenantId, hostname, reason}` để gửi owner; bên phát hiện/enqueue thuộc E9-S05.
+`notify.domain-warning` dùng `{tenantId, hostname, reason}` để gửi owner. `notify.domain-warning-admin` gửi riêng đến các quản trị viên nền tảng đang hoạt động.
 `notify.plan-changed` có from/to; renewal có days (1/7/14) + expiresAt ISO; suspended có expiresAt ISO.
 Payload sai hoặc kind lạ là permanent; lỗi Resend 4xx trừ 408/429 đi dead, còn network/timeout/5xx/thiếu env retry.
 Đường gửi Resend chỉ bảo đảm dedupe trong cửa sổ giữ key 24 giờ; xem giới hạn và cách cấu hình trong
@@ -149,7 +149,9 @@ Cấu hình origin và DNS theo [hướng dẫn triển khai](../../infra/cloudf
 Worker chạy ngay, sau đó nghỉ một phút giữa các trang tối đa 100 bản ghi. Mỗi lần chỉ có một lượt.
 Chỉ đăng ký www khi TXT _solar-verify của apex khớp. Mặc định chuyển hướng apex tại nhà cung cấp DNS.
 Chỉ thêm apex chính xác vào `CLOUDFLARE_APEX_HOSTS` (phân tách bằng dấu phẩy) sau khi kiểm tra
-flattening hoặc Apex Proxying trỏ đúng đích. Xóa tên khỏi danh sách chỉ chặn cấp mới.
+flattening hoặc Apex Proxying trỏ đúng đích. Với Apex Proxying, trước khi triển khai worker hãy khai báo
+`CLOUDFLARE_APEX_IPS` theo [hướng dẫn triển khai](../../infra/cloudflare/README.md#apex-proxying).
+Giữ tên trong danh sách khi còn dùng IP riêng. Với flattening, xóa tên khỏi danh sách chỉ chặn cấp mới.
 [API Custom Hostnames](https://developers.cloudflare.com/api/resources/custom_hostnames/methods/create/)
 dùng HTTP DCV. Tên miền ở trạng thái chờ tới khi cả hostname và SSL đều active.
 Nếu hostname bị xóa trên Cloudflare, worker chuyển sang lỗi. Đổi primary nếu cần, gỡ cặp rồi thêm lại
@@ -167,5 +169,24 @@ không POST lại. Khi Cloudflare trả về metadata đúng, worker lưu ID ho�
 Nếu không thể đối soát tự động, giữ bản ghi cách ly. Chỉ sau khi xác nhận với Cloudflare rằng
 yêu cầu cũ đã kết thúc và không còn hostname tương ứng, người vận hành mới được ghi sự kiện
 `domain.cf.resolved` với actorType system, đúng tenantId, entity Domain và entityId của lần tạo.
-Không sửa hoặc xóa sự kiện cũ. Nếu tên miền chính ngừng hoạt động, worker chuyển sang
-`<slug>.<PLATFORM_DOMAIN>` đã xác minh trong cùng giao dịch và làm mới cache mọi host của site.
+Không sửa hoặc xóa sự kiện cũ. Nếu tên miền chính ngừng hoạt động, worker giữ lựa chọn hiện tại
+và làm mới cache mọi host của site. Super admin có thể chuyển thủ công về `<slug>.<PLATFORM_DOMAIN>`.
+
+## Giám sát tên miền riêng
+
+Worker quét khi khởi động và mỗi 12 giờ cho miền active có quyền customDomain của provider đang dùng.
+Cấu hình PLATFORM_DOMAIN và VPS_IP với Caddy, hoặc cấu hình Cloudflare theo infra/cloudflare/README.md.
+Để nhận cảnh báo trong 24 giờ, giữ worker và Outbox hoạt động, cấu hình RESEND_API_KEY, MAIL_FROM
+và email cho owner cùng quản trị viên. Khi thiếu cấu hình mail, worker chỉ ghi metadata và hoàn tất job.
+Cùng một cảnh báo cho cùng miền và nhóm nhận được gộp trong một ngày UTC.
+
+- Caddy kiểm A của apex và CNAME www tới `sites.<platform>`. Cloudflare kiểm CNAME tới cùng đích hoặc
+  các địa chỉ A sau flattening đều thuộc tập IPv4 hiện tại của đích. Nếu edge trả tập IP khác nhau theo
+  vị trí, cần kiểm lại DNS từ worker. Với Apex Proxying, mọi địa chỉ A phải nằm trong danh sách
+  IPv4 riêng của chính apex đó. Không kiểm AAAA. Lỗi DNS tạm thời được thử lại vào lượt quét sau.
+- DNS sai chuyển miền sang error, giữ nguyên miền chính. Sửa bản ghi rồi yêu cầu kiểm tra lại với Caddy.
+  Nếu Cloudflare ngừng xác nhận một miền đang active, lượt đồng bộ chuyển sang error và cảnh báo ngay.
+  Cloudflare cần DNS đúng và trạng thái hostname lẫn SSL active để khôi phục.
+- Kết nối TLS với SNI của miền qua IP nền tảng để cảnh báo khi không xác minh được hoặc còn tối đa 14 ngày.
+  Tra ngày hết hạn đăng ký với RDAP của Verisign (.com, .net) và Public Interest Registry (.org),
+  cảnh báo khi còn tối đa 30 ngày. Bỏ qua khi dịch vụ không trả dữ liệu hoặc đuôi khác, kể cả .vn.

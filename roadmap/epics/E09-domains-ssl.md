@@ -94,5 +94,9 @@ trong DB; cảnh báo trước khi tên miền/SSL gặp sự cố.
 ### E9-S05 · Giám sát tên miền & SSL
 - **Chi tiết**: job ngày kiểm DNS vẫn trỏ đúng, cert còn > 14 ngày, tên miền sắp hết hạn đăng ký (WHOIS/RDAP nếu có) →
   cảnh báo cho owner (email/Telegram) và super admin.
-- **AC**: [ ] Tên miền bị trỏ đi nơi khác → trạng thái `error` + thông báo trong ≤ 24 h.
+- **AC**:
+  - [x] Tên miền bị trỏ đi nơi khác → trạng thái `error` + thông báo trong ≤ 24 h.
+- **Bằng chứng local** trong `domainMonitor.test.ts`, `domainMonitor.int.test.ts`, `cloudflare.int.test.ts` và `notify.test.ts`.
+  Thử thêm với hai tenant trên PostgreSQL và DNS giả lập trỏ sai ở lượt quét sau 12 giờ. Miền chuyển `error`,
+  Outbox gửi đến bộ gửi thư giả lập cho đúng owner và quản trị viên đang hoạt động. Chưa đo thời gian giao thư thực tế.
 - Phụ thuộc: S02 · Agent: Codex · Cỡ: S

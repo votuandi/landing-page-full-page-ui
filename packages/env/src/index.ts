@@ -51,11 +51,21 @@ export const webEnv = z.object({ ...common, ...preview,
 export const workerEnv = z.object({ ...common, ...dns, PLATFORM_DOMAIN: optional(domain),
   CLOUDFLARE_ZONE_ID: optional(text.regex(/^[0-9a-f]{32}$/i, "zone ID không hợp lệ")),
   CLOUDFLARE_API_TOKEN: optional(text.regex(/^\S+$/, "token không hợp lệ")), CLOUDFLARE_METADATA: bool,
+  CLOUDFLARE_APEX_IPS: optional(text),
   CLOUDFLARE_APEX_HOSTS: optional(text.refine(list => list.split(",").every(host => domain.safeParse(host.trim()).success), "danh sách apex không hợp lệ")),
   FFMPEG_PATH: path, FFPROBE_PATH: path,
   MEDIA_REQUIRE_FFMPEG: optional(z.enum(["0", "1"], { error: "chỉ nhận 0 hoặc 1" })),
   PLATFORM_DATABASE_URL: database("app_platform"), REVALIDATE_SECRET: optional(text), WEB_REVALIDATE_URLS: httpList,
 }).superRefine((env, ctx) => {
+  const apexHosts = new Set(env.CLOUDFLARE_APEX_HOSTS?.split(",").map(host => host.trim()));
+  for (const entry of env.CLOUDFLARE_APEX_IPS?.split(",") ?? []) {
+    const [host, ip, extra] = entry.trim().split("=");
+    if (extra !== undefined || !apexHosts.has(host) || !host.includes(".") || host.startsWith("www.") ||
+      z.ipv4().safeParse(host).success || !z.ipv4().safeParse(ip).success) {
+      ctx.addIssue({ code: "custom", path: ["CLOUDFLARE_APEX_IPS"], message: "cần apex=IPv4 cho từng địa chỉ của apex đã bật" });
+      break;
+    }
+  }
   if (env.DOMAIN_PROVIDER === "cloudflare") {
     for (const key of ["PLATFORM_DOMAIN", "CLOUDFLARE_ZONE_ID", "CLOUDFLARE_API_TOKEN"] as const) {
       if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "bắt buộc khi bật Cloudflare" });

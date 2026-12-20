@@ -97,10 +97,29 @@ test("logs no address: fallback and empty recipient list only emit metadata", as
   const logs: unknown[][] = [];
   t.mock.method(console, "log", (...args: unknown[]) => { logs.push(args); });
   await createLogNotifier(db, repository).send(notice());
+  await createLogNotifier(db, repository).send(notice("domain-warning-admin"));
+  assert.doesNotMatch(JSON.stringify(logs.at(-1)), /owners/);
   const empty = (() => ({ siteUser: { list: async () => [] } })) as unknown as typeof forTenant;
   await createEmailNotifier(db, async () => { assert.fail("no owner"); }, empty).send(notice());
   const text = JSON.stringify(logs);
   assert.ok(logs.length >= 2);
   assert.doesNotMatch(text, /@example|expiresAt|2040-01|days/);
   assert.match(text, /tenantId/);
+});
+
+test("admin job is independent of owner failure and ignores payload addresses", async () => {
+  const sent: string[] = [];
+  const notifier = createEmailNotifier(db, async mail => {
+    if (mail.to !== "admin@example.vn") throw Error("owner offline");
+    sent.push(mail.text);
+  }, repository, async id => {
+    assert.equal(id, tenantId);
+    return [{ ...owners[0], email: "admin@example.vn" }];
+  });
+  const payload = { hostname: "abc.vn", reason: "DNS sai", email: "foreign@example.vn" };
+  await assert.rejects(notifier.send(notice("domain-warning", payload)), /owner offline/);
+  await notifier.send(notice("domain-warning-admin", payload));
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /abc.vn/);
+  assert.match(sent[0], /DNS sai/);
 });

@@ -169,3 +169,15 @@ test("worker chỉ cần cấu hình Cloudflare khi bật", () => {
   }
   assert.equal(workerEnv.safeParse({ ...cf, CLOUDFLARE_APEX_HOSTS: "*.vn" }).success, false);
 });
+
+test("worker accepts IPv4 Apex Proxying assignments only for enabled apex hosts", () => {
+  const cf = { PLATFORM_DATABASE_URL: "postgresql://app_platform@localhost/solar", DOMAIN_PROVIDER: "cloudflare",
+    PLATFORM_DOMAIN: "solar.test", CLOUDFLARE_ZONE_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fixture",
+    CLOUDFLARE_APEX_HOSTS: "example.com, other.test, www.other.test" };
+  const valid = "example.com=192.0.2.10, example.com=192.0.2.11, other.test=192.0.2.20";
+  assert.equal(workerEnv.parse({ ...cf, CLOUDFLARE_APEX_IPS: valid }).CLOUDFLARE_APEX_IPS, valid);
+  for (const value of ["example.com", "example.com=::1", "example.com=192.0.2.999", valid + ",", "example.com=192.0.2.1=x",
+    "unknown.test=192.0.2.10", "www.other.test=192.0.2.10", "*.test=192.0.2.10"]) {
+    assert.equal(workerEnv.safeParse({ ...cf, CLOUDFLARE_APEX_IPS: value }).success, false, value);
+  }
+});
