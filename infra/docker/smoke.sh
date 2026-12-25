@@ -29,8 +29,10 @@ trap 'exit 143' TERM
 pass() { printf 'PASS  %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1" >&2; exit 1; }
 
-size=$(docker image inspect --format '{{.Size}}' "$image")
+# Unpacked layers: with the containerd store, inspect .Size is compressed or compressed+unpacked depending on Docker version.
+size=$(docker image history --human=false --format '{{.Size}}' "$image" | awk '{s += $1} END {printf "%.0f", s}')
 printf 'INFO  %s image: %s bytes\n' "$app" "$size"
+if [[ $size -le 0 ]]; then fail 'image size unavailable'; fi
 if [[ $app == web && $size -gt 262144000 ]]; then fail 'web image > 250 MiB'; fi
 pass 'size'
 
