@@ -715,8 +715,15 @@ test("E15-S06 cấu hình nền tảng", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: "Cấu hình nền tảng" })).toBeVisible();
     const group = (key: string, tab = page) => tab.locator(`[data-setting="${key}"]`);
     const save = (key: string, tab = page) => group(key, tab).getByRole("button", { name: "Lưu", exact: true }).click();
-    const saved = (key: string) => expect(group(key).getByRole("status")).toHaveText("Đã lưu cấu hình.");
-    const toggle = (key: string, name: string, tab = page) => group(key, tab).getByRole("switch", { name, exact: true }).press("Space");
+    const saved = (key: string) => expect(group(key).getByRole("status").filter({ hasText: "Đã lưu cấu hình." })).toBeVisible();
+    const toggle = async (key: string, name: string) => {
+      const control = group(key).getByRole("switch", { name, exact: true });
+      // Fields stay disabled until React is ready, and `press` does not wait for that.
+      await expect(control).toBeEnabled();
+      const before = await control.isChecked();
+      await control.press("Space");
+      await expect(control).toBeChecked({ checked: !before });
+    };
     /** Runs `work` and answers the confirm dialog it opens; returns the dialog text. */
     async function confirming(accept: boolean, work: () => Promise<void>) {
       const text = page.waitForEvent("dialog").then(async dialog => {

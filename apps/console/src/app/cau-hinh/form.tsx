@@ -20,8 +20,9 @@ function FeatureSwitches({ path, value }: FieldProps<Feature[]>) {
         {group.features.map(key => {
           const off = value.includes(key);
           return <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 border-b border-line/15 py-2 text-sm">
-            <span className={off ? "font-semibold text-danger" : undefined}>{featureLabels[key]}</span>
-            <input type="checkbox" role="switch" aria-label={featureLabels[key]} checked={off} className="peer sr-only"
+            <span className="min-w-0 flex-1">{featureLabels[key]}</span>
+            {off && <span aria-hidden className="font-semibold text-danger">Đang tắt</span>}
+            <input type="checkbox" role="switch" checked={off} className="peer sr-only"
               onChange={event => update(path, event.target.checked ? [...value, key] : value.filter(name => name !== key))} />
             <span aria-hidden className="relative h-6 w-11 shrink-0 rounded-pill bg-line/25 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-pill after:bg-bg after:shadow-card after:transition-transform peer-checked:bg-danger peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:after:transition-none" />
           </label>;
