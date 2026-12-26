@@ -37,3 +37,13 @@ Vào **Tên miền**, chọn site rồi bấm **Xem tên miền**. Nhập tên m
 Trang Tên miền ước tính phí Cloudflare theo số ID hostname riêng biệt trên toàn nền tảng. 100 tên miền đầu miễn phí, mỗi tên miền tiếp theo khoảng 0,10 USD/tháng. Cặp đang chờ xóa vẫn được tính khi còn ID. Để gỡ, chọn **Gỡ cặp tên miền** tại tên miền gốc rồi xác nhận. Nếu một trong hai tên miền là chính, hãy đổi tên miền chính trước. Site ngừng phục vụ cả cặp ngay sau xác nhận. Chờ worker xóa trên Cloudflare trước khi thêm lại.
 
 **Kiểm tra ngay** ghi yêu cầu vào `checkRequestedAt`. Job E9-S02 sẽ đọc yêu cầu, xác minh DNS và cập nhật trạng thái. Trong lúc chờ, giao diện tự tải lại trạng thái. Thêm tên miền và gửi yêu cầu kiểm tra đều không tự kích hoạt TLS.
+
+## Customer, site và nhật ký (E15-S03)
+
+**Customer** lưu thông tin liên hệ và ghi chú của công ty khách. Gắn customer tại trang chi tiết của từng site. Chỉ xóa được customer khi không còn site.
+
+**Site** tìm theo tên, subdomain, tên miền hoặc customer, lọc theo gói, trạng thái và giao diện. Trang chi tiết đổi gói, tính năng thêm, ngày hết hạn, tạm ngưng hoặc kích hoạt lại và đổi subdomain. Site quá hạn hơn 7 ngày phải gia hạn trước khi kích hoạt lại, vì job thanh toán sẽ tự tạm ngưng lại.
+
+Đổi subdomain có tác dụng với trang công khai và CMS trong tối đa 60 giây. Địa chỉ cũ chuyển hướng 308 về tên miền chính thêm 90 ngày, sau đó worker gỡ và subdomain cũ dùng lại được. Địa chỉ CMS cũ ngừng ngay, nên link mời hoặc đặt lại mật khẩu đã gửi phải gửi lại.
+
+**Nhật ký** lọc theo site, người thực hiện, tiền tố hành động và ngày theo giờ Việt Nam. Lượt xem dữ liệu cũng được ghi nhưng mặc định ẩn. Nhật ký customer chỉ ghi tên trường đã đổi, không ghi thông tin liên hệ. Trong môi trường dev, đặt `TENANT_PUBLIC_PORT` để nút **Mở site** trỏ đúng cổng web.

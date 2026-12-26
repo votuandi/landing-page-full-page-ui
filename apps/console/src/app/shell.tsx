@@ -1,14 +1,18 @@
 import { AdminShell } from "@solar/ui";
 import { logout } from "./actions";
 
-export const upcoming = ["Customer", "Site", "Tài khoản site", "Tính năng & quyền", "Cấu hình nền tảng", "Thống kê", "Nhật ký"];
+export const upcoming = ["Tài khoản site", "Tính năng & quyền", "Cấu hình nền tảng", "Thống kê"];
+const pages = [
+  { href: "/customer", label: "Customer" }, { href: "/site", label: "Site" }, { href: "/ten-mien", label: "Tên miền" }, { href: "/nhat-ky", label: "Nhật ký" },
+] as const;
+type Section = "Tổng quan" | "Super admin" | typeof pages[number]["label"];
 
-export function Shell({ email, admins = false, domains = false, children }: { email: string; admins?: boolean; domains?: boolean; children: React.ReactNode }) {
+export function Shell({ email, current, children }: { email: string; current: Section; children: React.ReactNode }) {
   return <AdminShell brand="Solar Console" nav={[{ items: [
-    { href: "/", label: "Tổng quan", current: !admins && !domains },
+    { href: "/", label: "Tổng quan", current: current === "Tổng quan" },
+    ...pages.map(page => ({ ...page, current: current === page.label })),
     ...upcoming.map((label, index) => ({ href: "/#muc-" + index, label })),
-    { href: "/ten-mien", label: "Tên miền", current: domains },
-    { href: "/super-admin", label: "Super admin", current: admins },
+    { href: "/super-admin", label: "Super admin", current: current === "Super admin" },
   ] }]} account={<form action={logout}>
     <p className="break-all text-sm text-fg-muted">{email}</p>
     <button className="quiet">Đăng xuất</button>
