@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { forTenant, loadDisabledFeatures } from "@solar/db";
-import { canUse, disabledFeaturesSchema, type Feature } from "@solar/plans";
+import { forTenant, loadRuntimeSettings } from "@solar/db";
+import { canUse, type Feature } from "@solar/plans";
 import { getTenant } from "./auth.ts";
 import { getRuntime } from "./runtime.ts";
 
@@ -11,10 +11,10 @@ export const getSiteEntitlements = cache(async () => {
   const { db } = getRuntime();
   const row = await forTenant(db, tenantId).site.first({ where: { id: siteId }, include: { tenant: true } });
   if (!row) notFound();
-  const disabled = disabledFeaturesSchema.parse(await loadDisabledFeatures(db));
+  const settings = await loadRuntimeSettings(db);
   const tenant = row.tenant;
   return canUse({ planId: tenant.planId, addons: tenant.addons, status: tenant.status, createdAt: tenant.createdAt,
-    featureOverrides: tenant.featureOverrides, limitOverrides: tenant.limitOverrides }, { disabled });
+    featureOverrides: tenant.featureOverrides, limitOverrides: tenant.limitOverrides }, settings);
 });
 
 export function assertPageFeature(can: (feature: string) => boolean, feature: Feature): void {

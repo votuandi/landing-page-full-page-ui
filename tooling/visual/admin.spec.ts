@@ -1544,3 +1544,63 @@ test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản l
   await expect(page.getByRole("button", { name: "Kiểm tra ngay" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Thêm tên miền" })).toHaveCount(0);
 });
+
+test("E15-S06 bảo trì: banner, action và route ghi trả 503, vẫn xem và đăng nhập được", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const notice = "Đang nâng cấp tới 22 giờ.";
+  await login(page); await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+  await page.goto(origin() + "/cai-dat");
+  const field = page.getByRole("textbox", { name: "Tên pháp lý", exact: true }), submit = page.getByRole("button", { name: "Lưu thông tin công ty", exact: true });
+  const before = await field.inputValue(), draft = `[DỮ LIỆU MẪU] Bảo trì ${Date.now()}`;
+  await expect(page.locator("[data-maintenance]")).toHaveCount(0);
+  await field.fill(draft);
+  try {
+    // The form was opened before maintenance started, so only the server can stop this save.
+    fixture("maintenance-on", notice);
+    await submit.click();
+    await expect(page.getByRole("status").first()).toContainText(notice);
+    await expect(field).toHaveValue(draft);
+    await page.reload();
+    await expect(page.locator("[data-maintenance]")).toContainText(notice);
+    await expect(field).toHaveValue(before);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    const call = (path: string, method: string) => page.evaluate(async ([path, method]) => {
+      const response = await fetch(path, { method, ...(method === "POST" ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mime: "image/png", size: 10 }) } : {}) });
+      return { status: response.status, body: await response.text() };
+    }, [path, method]);
+    const denied = await call("/api/media", "POST");
+    expect(denied.status).toBe(503); expect(denied.body).toContain(notice);
+    expect((await call("/api/session", "GET")).status).toBe(200);
+
+    // Autosave: one refused request per edit, no retry loop, the text stays in the form.
+    await page.goto(origin() + `/trang/${fixture("home-page")}/section/hero`);
+    const title = page.getByRole("textbox", { name: "Phần đầu", exact: true });
+    await expect(title).toBeVisible();
+    let saves = 0;
+    page.on("request", request => { if (request.method() === "POST" && request.headers()["next-action"] && request.postData()?.includes(draft)) saves++; });
+    await title.fill(draft);
+    await expect(page.getByTestId("content-editor")).toContainText(notice);
+    await page.waitForTimeout(3000);
+    expect(saves).toBe(1);
+    await expect(title).toHaveValue(draft);
+
+    const guest = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.206" } });
+    try {
+      const other = await guest.newPage();
+      await login(other); await expect(other.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
+      await expect(other.locator("[data-maintenance]")).toContainText(notice);
+      await other.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+      await expect(other).toHaveURL(/\/dang-nhap$/);
+    } finally { await guest.close(); }
+  } finally { fixture("maintenance-off"); }
+  page.on("dialog", dialog => dialog.accept());
+  await page.goto(origin() + "/cai-dat");
+  await expect(page.locator("[data-maintenance]")).toHaveCount(0);
+  await field.fill(draft); await submit.click();
+  await expect(page.getByRole("status").first()).toContainText("Đã lưu thay đổi");
+});

@@ -3,7 +3,7 @@ import { action } from "../../../lib/action.ts";
 import { settingsPayloadSchema } from "../../../lib/siteSettings.ts";
 import { appearanceHandlers } from "../../../lib/appearanceRuntime.ts";
 export const saveTheme = action("theme.manage", settingsPayloadSchema, appearanceHandlers.theme);
-export const previewTheme = action("theme.manage", settingsPayloadSchema, appearanceHandlers.preview);
+export const previewTheme = action("theme.manage", settingsPayloadSchema, appearanceHandlers.preview, { duringMaintenance: true });
 export const saveColors = action("theme.manage", settingsPayloadSchema, appearanceHandlers.colors);
 export const saveLogos = action("theme.manage", settingsPayloadSchema, appearanceHandlers.logos);
 export const saveFonts = action("theme.manage", settingsPayloadSchema, appearanceHandlers.fonts);

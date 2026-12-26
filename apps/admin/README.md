@@ -11,7 +11,9 @@ E7-S02 cung cấp khung điều hướng và theme admin riêng. Nội dung các
   Route group không thay đổi URL; `/doi-mat-khau` không có menu, kể cả lần đầu bắt buộc đổi mật khẩu.
 - Route group `(admin)` dùng `AdminShell` từ `@solar/ui`: sidebar desktop và menu `<details>` trên mobile,
   dùng được khi tắt JavaScript. Skip link trỏ tới `main#noi-dung`; mục hiện tại có `aria-current="page"`.
-  Slot banner hiển thị thông báo phiên hỗ trợ; banner bảo trì sẽ được thêm ở E15-S06.
+  Slot banner hiển thị thông báo phiên hỗ trợ; khi super admin bật bảo trì (E15-S06) có thêm
+  thông báo chỉ xem. Lúc đó mọi Server Action và route ghi trả 503; action không đổi dữ liệu site (đăng nhập, đăng xuất, xem trước)
+  phải khai `{ duringMaintenance: true }` và có trong danh sách ở `actions.test.ts`.
 - `lib/nav.ts` lọc menu bằng cả permission hiệu lực và entitlement. Nhóm rỗng bị bỏ; phiên ghost không có nhóm
   "Tài khoản của tôi". `/lead` cần `leadInbox`; `/ten-mien` và `/email` cần `customDomain`.
 - `getSiteEntitlements()` chỉ memoize trong request, đọc site qua repository có tenant từ Host, rồi áp dụng

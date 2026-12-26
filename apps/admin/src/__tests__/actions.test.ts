@@ -12,6 +12,9 @@ import { z } from "zod";
 const publicActions = new Set(["loginAction", "loginTotpAction", "forgotPasswordAction", "requestMagicAction", "resetPasswordAction", "acceptInviteAction", "magicLoginAction", "magicTotpAction"]);
 // Upgrade requests are available to authenticated tenant staff, independent of editing permissions.
 const sessionActions = new Set(["logoutAction", "requestUpgrade"]);
+// E15-S06: everything else is refused while the platform is under maintenance. None of these changes site data.
+const maintenanceActions = ["loginAction", "loginTotpAction", "requestMagicAction", "magicLoginAction", "magicTotpAction", "logoutAction",
+  "touchBuilderPresence", "previewLink", "builderPreviewLink", "previewTheme", "previewProductCsv"];
 test("staff actions reject editor before executing handlers", async () => {
   const actions = await import("../app/(admin)/nhan-vien/actions.ts");
   const expected = { inviteStaff: "users.manage", resendStaffInvite: "users.manage", changeStaffRole: "users.manage", lockStaff: "users.manage", removeStaff: "users.delete", transferStaffOwner: "users.transferOwner", convertClientToStaff: "users.manage", convertStaffToClient: "users.manage" } as const;
@@ -57,6 +60,7 @@ function files(directory: string): string[] {
 }
 test("every server export and route method has real permission metadata", async () => {
   let count = 0;
+  const open: string[] = [];
   for (const file of files(resolve("src"))) {
     const source = readFileSync(file, "utf8");
     const isRoute = /[/\\]route\.ts$/.test(file);
@@ -82,9 +86,11 @@ test("every server export and route method has real permission metadata", async 
     for (const entry of expected) {
       assert.equal(typeof actual[entry.name], "function");
       assert.equal(actual[entry.name].permission, entry.permission, `${file}:${entry.name}`);
+      if (actual[entry.name].duringMaintenance) open.push(entry.name);
       count++;
     }
   }
+  assert.deepEqual(open.sort(), [...maintenanceActions].sort(), "Only reviewed actions may run during maintenance");
   assert.ok(count >= 14, "Audit must discover the app's real actions and route");
 });
 test("audit fails for bare exports, re-exports, unknown permissions and public privilege escalation", () => {
