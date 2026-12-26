@@ -123,3 +123,48 @@ test("lab t15 render tiếng Anh qua site.locale", async ({ page }) => {
   await expect(page.locator('[data-section-type="hero"] h1')).toContainText("Clean power from");
   await expect(page.locator("#du-toan").getByLabel("Average monthly electricity bill")).toBeVisible();
 });
+
+for (const variant of ["t15", "t12"]) {
+  test(`${variant} blocks invalid electricity bills and restores the estimate after correction`, async ({ page }) => {
+    await page.addLocatorHandler(page.getByRole("button", { name: "Đóng popup tư vấn" }), (close) => close.click());
+    await page.goto(`/lab/sections/calculator?themes=${variant}&variant=${variant}`, { waitUntil: "networkidle" });
+    const calc = page.locator(`[data-lab-cell="${variant}--${variant}"]`);
+    const next = calc.getByRole("button", { name: "Tiếp tục", exact: true });
+    const bill = calc.getByLabel("Tiền điện trung bình mỗi tháng", { exact: true });
+    // The dynamic calculator may hydrate after networkidle in dev.
+    await expect.poll(() => bill.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$")))).toBe(true);
+    if (variant === "t12") await next.click();
+    const result = calc.locator("[data-calculator-result]");
+    const submit = calc.getByRole("button", { name: /Nhận báo giá/ });
+    let posts = 0;
+    await page.route("**/api/lead", async (route) => {
+      posts++;
+      await route.abort();
+    });
+    for (const invalid of ["", "0", "-100"]) {
+      await bill.fill(invalid);
+      await bill.press("Tab");
+      await expect(bill).toHaveAttribute("aria-invalid", "true");
+      await expect(bill).toHaveAccessibleDescription(/lớn hơn 0/);
+      await expect(result).toBeHidden();
+      await expect(submit).toBeHidden();
+      if (variant === "t12") await expect(next).toBeDisabled();
+    }
+    expect(posts).toBe(0);
+    const slider = calc.locator('input[type="range"][aria-label="Kéo để chọn tiền điện mỗi tháng"]');
+    for (const amount of [1, 499999, 500000, 500001, 19999999, 20000000, 20000001]) {
+      await bill.fill(String(amount));
+      await expect(bill).toHaveValue(amount.toLocaleString("vi-VN"));
+      if (amount < 500000 || amount > 20000000) {
+        await expect(bill).toHaveAccessibleDescription(/ngoài khoảng kéo/);
+        await expect(slider).toBeHidden();
+      } else await expect(slider).toBeVisible();
+    }
+    await expect(result).toBeVisible();
+    await bill.fill("50.000.000");
+    await expect(bill).toHaveValue("50.000.000");
+    await expect(result).toBeVisible();
+    await expect(submit).toBeEnabled();
+    if (variant === "t12") await expect(next).toBeEnabled();
+  });
+}

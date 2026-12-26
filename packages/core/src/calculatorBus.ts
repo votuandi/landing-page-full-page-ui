@@ -46,7 +46,7 @@ export function prefillFromSearch(search: string): CalculatorPrefill {
   const bill = Number(q.get("hoa-don"));
   return {
     segment: segmentFromParam(q.get("phan-khuc")) ?? undefined,
-    bill: Number.isFinite(bill) && bill > 0 ? bill : undefined,
+    bill: Number.isSafeInteger(bill) && bill > 0 ? bill : undefined,
     topic: q.get("nhu-cau") || undefined,
     source: q.get("nguon") || undefined,
   };
@@ -56,7 +56,7 @@ export function prefillFromSearch(search: string): CalculatorPrefill {
 export function prefillToSearch(prefill: CalculatorPrefill): string {
   const q = new URLSearchParams();
   if (prefill.segment) q.set("phan-khuc", prefill.segment);
-  if (prefill.bill !== undefined && Number.isFinite(prefill.bill) && prefill.bill > 0) q.set("hoa-don", String(prefill.bill));
+  if (prefill.bill !== undefined && Number.isSafeInteger(prefill.bill) && prefill.bill > 0) q.set("hoa-don", String(prefill.bill));
   if (prefill.topic) q.set("nhu-cau", prefill.topic);
   if (prefill.source) q.set("nguon", prefill.source);
   return q.toString();

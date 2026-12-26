@@ -1,0 +1,53 @@
+typecheck 0
+lint 0
+test 0
+tokens 0
+packages/sections test: ℹ pass 166
+packages/sections test: ℹ fail 0
+packages/sections test: ℹ skipped 0
+tooling/visual test: ℹ pass 13
+tooling/visual test: ℹ fail 0
+tooling/visual test: ℹ skipped 0
+apps/web test: ℹ pass 28
+apps/web test: ℹ fail 0
+apps/web test: ℹ skipped 0
+apps/web test: ✔ parseLead rejects invalid calculator bills without requiring estimates for other leads (38.013401ms)
+apps/web test: ✔ Redis pub/sub refreshes primary, removal and negative caches in two instances within 5s (298.772105ms)
+apps/web test: ✔ Redis subscriber reconnect discards memory snapshots after a pub/sub gap (107.605702ms)
+apps/web test: ✔ a cold tenant cache waits for its subscription before the first read (15.6492ms)
+apps/web test: ℹ pass 192
+apps/web test: ℹ fail 0
+apps/web test: ℹ skipped 0
+packages/sections lint: ✖ 35 problems (0 errors, 35 warnings)
+packages/sections lint: Done
+tooling/visual lint: Done
+apps/web lint: ✖ 52 problems (0 errors, 52 warnings)
+apps/web lint: Done
+11 vulnerabilities found
+Severity: 2 low | 9 moderate
+Chromium /ten-mien ms
+{"samples":[368,209,236,213,196,193,189,201,186,194,174,185,197,177,206,198,236,267,260,240],"p50":198,"p95":267}
+Redis PING ms
+{"connected":13.11,"samples":[0.6,0.44,0.4,0.47,0.56,0.41,0.39,0.36,0.3,0.35,0.36,0.27,0.33,0.27,0.31,0.32,0.27,0.28,0.27,0.27],"p50":0.33,"p95":0.56}
+→ build admin (packages/sections/src/calculator/t15.island.tsx mới hơn bản build)
+✓ Compiled successfully in 39.7s
+→ build web (apps/web/src/lib/leads/parse.ts mới hơn bản build)
+✓ Compiled successfully in 39.9s
+[1/6] [chromium] › journey.spec.ts:63:7 › t08: trang chủ → phân khúc → hóa đơn → kết quả → báo giá → lead trong CMS
+[2/6] [chromium] › journey.spec.ts:63:7 › t12: trang chủ → phân khúc → hóa đơn → kết quả → báo giá → lead trong CMS
+[3/6] [chromium] › journey.spec.ts:63:7 › t15: trang chủ → phân khúc → hóa đơn → kết quả → báo giá → lead trong CMS
+[4/6] [chromium] › journey.spec.ts:103:7 › t13: giỏ báo giá từ thẻ sản phẩm → lead trong CMS
+[5/6] [chromium] › journey.spec.ts:103:7 › t15: giỏ báo giá từ thẻ sản phẩm → lead trong CMS
+[6/6] [chromium] › journey.spec.ts:124:5 › t13: popup tư vấn tự mở khi cuộn → lead trong CMS
+  6 passed (56.2s)
+[1/10] [desktop-1440-light] › conversion.spec.ts:24:5 › without segment grid, defaults, estimation, package prefill and URL segment still work
+[2/10] [desktop-1440-light] › conversion.spec.ts:5:5 › segment grid synchronizes packages and calculator without reloading, including reverse selection
+[3/10] [desktop-1440-light] › conversion.spec.ts:46:5 › package CTA navigates to calculator page when calculator section is absent
+[4/10] [desktop-1440-light] › conversion.spec.ts:54:5 › URL prefill keeps its bill while the provider hydrates
+[5/10] [desktop-1440-light] › conversion.spec.ts:60:5 › segment selection keeps query and hash when the target section is absent
+[6/10] [desktop-1440-light] › conversion.spec.ts:72:5 › segment grid retains visible content and navigation without JavaScript
+[7/10] [desktop-1440-light] › conversion.spec.ts:85:5 › 7 section luồng chuyển đổi t15 render từ fixture, dự toán và tab gói tương tác được
+[8/10] [desktop-1440-light] › conversion.spec.ts:121:5 › lab t15 render tiếng Anh qua site.locale
+[9/10] [desktop-1440-light] › conversion.spec.ts:128:7 › t15 blocks invalid electricity bills and restores the estimate after correction
+[10/10] [desktop-1440-light] › conversion.spec.ts:128:7 › t12 blocks invalid electricity bills and restores the estimate after correction
+  10 passed (14.9s)

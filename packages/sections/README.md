@@ -262,6 +262,8 @@ Mỗi type: `schema.ts` (export `<type>Schema` + definition, `defaults = schema.
   `segmentRatios`, `system`, `inputs`); `toCalculatorParams(data)` đổi sang `CalculatorParams` của `@solar/core`.
   `steps` là các ô nhập hiển thị theo thứ tự (`segment|bill|roof|province|ratio`). Danh sách tỉnh/vùng là dữ liệu địa lý
   ở core (`PROVINCES`, `REGION_LABELS`). Island nhận điền sẵn từ URL và `calculatorBus`.
+  Hóa đơn trống, âm hoặc bằng 0 sẽ ẩn kết quả và form, ngừng lưu dự toán và chặn bước tiếp theo.
+  Với số dương ngoài khoảng kéo, ô nhập vẫn dùng được và hiển thị chú thích thay thanh trượt.
 - `packages.items[].monthlySaving` là số tenant nhập (fixture tính bằng `estimateSavingForKwp`); trống → ẩn.
 - State phân khúc dùng chung giữa section là E3-S08; hiện `packages` đọc `?phan-khuc=` khi mở.
 - `mediaSrc(ref)` tạm thời: `id` bắt đầu bằng `/` (không phải `//`) là ảnh tĩnh của app, còn lại vẽ placeholder;

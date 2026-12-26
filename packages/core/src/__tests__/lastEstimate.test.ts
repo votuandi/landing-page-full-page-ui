@@ -41,3 +41,13 @@ test("estimate storage roundtrips, rejects bad JSON and tolerates blocked storag
     else Reflect.deleteProperty(globalThis, "window");
   }
 });
+
+test("quote cart ignores legacy estimates with invalid monthly bills", () => {
+  const snapshot = (bill: unknown) => ({ ...saved, estimate: { "Hóa đơn/tháng (đ)": bill } });
+  for (const bill of ["0", 0, -100, "", 0.1, "1.23", false]) {
+    assert.equal(sanitizeSavedEstimate(snapshot(bill), now), null);
+  }
+  for (const bill of [1, "50000000", "50.000.000"]) {
+    assert.deepEqual(sanitizeSavedEstimate(snapshot(bill), now), snapshot(bill));
+  }
+});

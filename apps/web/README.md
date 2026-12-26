@@ -127,6 +127,8 @@ không kéo dài dữ liệu cũ quá 60 giây. Truy vấn đang chờ bị inva
 và subscriber, kênh `tenancy:host:invalidate`. Không Redis dùng EventEmitter nội bộ.
 Redis lỗi thì đọc DB, log cảnh báo một lần trong resolver; subscriber mất kết nối
 hoặc reconnect sẽ xóa Map, không đọc Redis khi subscriber chưa sẵn sàng.
+Khi khởi động, các lượt đọc đầu dùng chung thời gian chờ tối đa một giây để kết nối lệnh và đăng ký kênh.
+Sau khi mất kết nối, resolver vẫn có thể chuyển sang DB ngay.
 Ứng dụng giữ resolver/pool qua `globalThis` để HMR không tạo pool mới (web ≤ 10).
 
 Sau khi thay primary, status, tenant status hoặc gỡ/chuyển domain, caller phải
@@ -231,6 +233,7 @@ React cache chỉ gộp đọc trong request. Root đọc headers khiến legacy
 |---|---|
 | `website` có giá trị (honeypot), hoặc `elapsedMs` thiếu / < 3000 (form gửi số ms từ lúc mount) | `200 {ok:true}`, **không lưu** |
 | > 10 request/phút theo IP (`x-forwarded-for` đầu tiên) hoặc > 5 lần/10 phút theo SĐT | `429` + `Retry-After` |
+| `estimate["Hóa đơn/tháng (đ)"]` là số hoặc chuỗi nhưng không phải số nguyên dương dạng `50000000` hoặc `50.000.000` | `400`. Form tư vấn không bắt buộc có dự toán. |
 | Tính năng của `source`/payload ngoài gói (E6-S02) | `403` |
 | Có `TURNSTILE_SECRET_KEY` mà `turnstileToken` / `cf-turnstile-response` sai | `400` (đặt cả `TURNSTILE_SITE_KEY` để layout tenant phát `<meta name="turnstile-site-key">` và form hiện widget) |
 | Hợp lệ | Lưu `Lead` + mỗi kênh `LeadIntegration` đang bật một job `Outbox{topic:"lead.deliver"}` trong **cùng transaction**, rồi `200 {ok:true,id}`; lỗi DB → `503` |

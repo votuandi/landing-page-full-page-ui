@@ -15,6 +15,11 @@ export function createRedisCache(url: string) {
   let subscribed = false;
   let markReady!: () => void;
   const ready = new Promise<void>((resolve) => { markReady = resolve; });
+  // Share one bounded startup wait. A later disconnect must still bypass the cache immediately.
+  const startup = new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, options.connectTimeout);
+    void ready.then(() => { clearTimeout(timer); resolve(); });
+  });
   const checkReady = () => { if (subscribed && command.status === "ready") markReady(); };
   async function waitForCommand() {
     if (command.status === "ready") return;
@@ -49,6 +54,7 @@ export function createRedisCache(url: string) {
   });
   const store: SharedStore = {
     async get(key) {
+      await startup;
       if (!subscribed) throw new Error("Tenant cache subscriber unavailable");
       return command.get(key);
     },

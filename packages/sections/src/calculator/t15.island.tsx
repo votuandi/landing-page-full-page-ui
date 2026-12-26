@@ -25,6 +25,7 @@ const TIP_ICONS = [MapPinIcon, ClipboardDocumentCheckIcon, BanknotesIcon];
 const UI = {
   vi: {
     for: "Bạn lắp cho", bill: "Tiền điện trung bình mỗi tháng", billDrag: "Kéo để chọn tiền điện mỗi tháng",
+    invalidBill: "Nhập tiền điện lớn hơn 0 đồng.", outsideSlider: "Mức đã nhập nằm ngoài khoảng kéo.",
     perMonth: "/tháng", roof: "Diện tích mái (m²)", roofMax: (kwp: string, m2: string) => `Lắp tối đa khoảng ${kwp} kWp (${m2} m²/kWp).`,
     roofMin: (m2: number) => `Tối thiểu ${m2} m².`, province: "Tỉnh/thành", sun: "giờ nắng/ngày", ratio: "Điện dùng vào ban ngày",
     evening: "Chủ yếu buổi tối", allDay: "Cả ngày", suggest: (label: string, value: number) => `Dùng mức gợi ý cho ${label.toLowerCase()}: ${value}%`,
@@ -34,6 +35,7 @@ const UI = {
   },
   en: {
     for: "Installing for", bill: "Average monthly electricity bill", billDrag: "Drag to set monthly bill",
+    invalidBill: "Enter an electricity bill greater than 0 VND.", outsideSlider: "The entered amount is outside the slider range.",
     perMonth: "/month", roof: "Roof area (m²)", roofMax: (kwp: string, m2: string) => `Fits up to about ${kwp} kWp (${m2} m²/kWp).`,
     roofMin: (m2: number) => `Minimum ${m2} m².`, province: "Province", sun: "sun hours/day", ratio: "Daytime usage",
     evening: "Mostly evening", allDay: "All day", suggest: (label: string, value: number) => `Use the suggested level for ${label.toLowerCase()}: ${value}%`,
@@ -74,7 +76,8 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
   const id = (name: string) => `${sectionId}-${name}`;
 
   const [segment, setSegment] = useState<Segment>(first);
-  const [bill, setBill] = useState(data.inputs[first].bill.default);
+  // Keep invalid edits visible instead of turning a negative amount into a positive estimate.
+  const [billInput, setBill] = useState<number | string>(data.inputs[first].bill.default);
   const [roofText, setRoofText] = useState(String(data.inputs[first].roof.default));
   const [province, setProvince] = useState(data.defaultProvince);
   const [ratio, setRatio] = useState(data.segmentRatios[first]);
@@ -97,7 +100,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
       shared.setSegment(s, source ?? "calculator-prefill");
       if (wizard && data.steps.includes("bill")) setStepIndex(data.steps.indexOf("bill"));
     }
-    if (b) setBill(b);
+    if (b !== undefined && Number.isSafeInteger(b) && b > 0) setBill(b);
     setTopic(t || "");
     setLeadSource(source === "story-cta" ? "story-cta" : data.leadSource);
     setTouched(true);
@@ -124,6 +127,9 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
   const roof = parseNumber(roofText);
   const roofValid = roof >= minRoofArea;
   const range = data.inputs[segment].bill;
+  const bill = typeof billInput === "number" ? billInput : 0;
+  const billValid = Number.isSafeInteger(bill) && bill > 0;
+  const inSlider = bill >= range.min && bill <= range.max;
   const result = useMemo(
     () => calculateSolar({ segment, monthlyBill: bill, roofArea: Math.max(roof, minRoofArea), province, daytimeRatio: ratio }, params),
     [segment, bill, roof, province, ratio, params, minRoofArea],
@@ -149,12 +155,12 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
 
   // Lưu kết quả gần nhất (sau khi khách tự nhập) để giỏ báo giá đính kèm; storage bị chặn thì bỏ qua.
   useEffect(() => {
-    if (!touched || !roofValid) return;
+    if (!touched || !billValid || !roofValid) return;
     const timer = setTimeout(() => {
       saveLastEstimate({ savedAt: Date.now(), segment: current.label.vi, estimate });
     }, 400);
     return () => clearTimeout(timer);
-  }, [touched, roofValid, current, estimate]);
+  }, [touched, billValid, roofValid, current, estimate]);
 
   const edit = <T,>(setter: (v: T) => void) => (v: T) => { setTouched(true); setter(v); };
   const chooseSegment = (next: Segment) => {
@@ -184,13 +190,21 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
       <div>
         <label className="t15-label" htmlFor={id("bill")}>{ui.bill}</label>
         <div className="relative">
-          <input id={id("bill")} inputMode="numeric" className="t15-input pr-10 text-xl font-black sm:text-xl" value={formatNumber(bill)}
-            onChange={(e) => edit(setBill)(Math.min(range.max * 5, parseNumber(e.target.value)))} aria-describedby={id("bill-hint")} />
+          <input id={id("bill")} inputMode="numeric" className="t15-input pr-10 text-xl font-black sm:text-xl" value={typeof billInput === "string" ? billInput : formatNumber(billInput)}
+            aria-invalid={!billValid} aria-describedby={id("bill-hint")}
+            onChange={(e) => {
+              const text = e.target.value.trim();
+              edit(setBill)(!text || /[-−]/.test(text) ? text : Math.min(range.max * 5, parseNumber(text)));
+            }} />
           <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 mt-1 -translate-y-1/2 font-bold text-fg-muted">đ</span>
         </div>
-        <input type="range" aria-label={ui.billDrag} min={range.min} max={range.max} step={range.step} value={Math.min(range.max, Math.max(range.min, bill))}
+        <input type="range" hidden={!inSlider} aria-label={ui.billDrag} min={range.min} max={range.max} step={range.step} value={Math.min(range.max, Math.max(range.min, bill))}
           onChange={(e) => edit(setBill)(Number(e.target.value))} className="mt-3 h-8 w-full accent-primary" />
-        <p id={id("bill-hint")} className="text-xs text-fg-muted">≈ <strong className="text-fg">{formatNumber(result.monthlyKwh)} kWh</strong>{ui.perMonth}</p>
+        <p id={id("bill-hint")} className="text-xs text-fg-muted" aria-live="polite">
+          {billValid
+            ? <>{!inSlider && ui.outsideSlider + " "}≈ <strong className="text-fg">{formatNumber(result.monthlyKwh)} kWh</strong>{ui.perMonth}</>
+            : <strong className="text-danger">{ui.invalidBill}</strong>}
+        </p>
       </div>
     ),
     roof: (
@@ -245,7 +259,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
   const stepLabels = { segment: ui.for, bill: ui.bill, roof: ui.roof, province: ui.province, ratio: ui.ratio };
   const activeStep = data.steps[stepIndex] ?? data.steps[0];
   const stepWord = locale === "en" ? "Step" : "Bước";
-  const invalidStep = (name: Data["steps"][number]) => name === "roof" && !roofValid;
+  const invalidStep = (name: Data["steps"][number]) => name === "bill" ? !billValid : name === "roof" && !roofValid;
 
   return (
     <div className={`mt-10 grid gap-6 lg:gap-8 ${wizard ? "t12-calculator lg:grid-cols-2" : "lg:grid-cols-[1.05fr_.95fr]"}`}>
@@ -274,7 +288,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
           {stepIndex > 0 && <button type="button" onClick={() => goTo(stepIndex - 1)} aria-label={locale === "en" ? "Previous step" : "Bước trước"} className="t15-button t15-button-secondary min-h-12"><ArrowLeftIcon aria-hidden className="h-5 w-5" /></button>}
           {stepIndex < data.steps.length - 1
             ? <button type="button" disabled={invalidStep(activeStep)} onClick={() => goTo(stepIndex + 1)} className="t15-button t15-button-accent min-h-12 flex-1 text-base disabled:opacity-50">{locale === "en" ? "Continue" : "Tiếp tục"}<ArrowRightIcon aria-hidden className="h-5 w-5" /></button>
-            : <button type="button" onClick={() => resultRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" })} className="t15-button t15-button-accent min-h-12 flex-1 text-base lg:hidden">{locale === "en" ? "View result" : "Xem kết quả"}<ArrowRightIcon aria-hidden className="h-5 w-5" /></button>}
+            : <button type="button" disabled={invalidStep(activeStep)} onClick={() => resultRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" })} className="t15-button t15-button-accent min-h-12 flex-1 text-base lg:hidden">{locale === "en" ? "View result" : "Xem kết quả"}<ArrowRightIcon aria-hidden className="h-5 w-5" /></button>}
         </div>}
         {!wizard && data.tips.length > 0 && (
           <ul className="mt-auto grid gap-2 rounded-3xl bg-bg-tint p-4 text-sm font-semibold text-fg sm:grid-cols-3 sm:p-5">
@@ -286,7 +300,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
         )}
       </div>
 
-      <div ref={resultRef} data-reveal="right" style={delay(0.2)} className={wizard ? "relative scroll-mt-24 overflow-hidden rounded-media bg-gradient-to-br from-bg-sky via-bg-tint to-bg-tint p-5 text-fg shadow-2xl sm:p-8" : "t15-invert t15-card relative scroll-mt-24 overflow-hidden !border-primary/20 bg-bg-tint p-5 sm:p-8"}>
+      <div hidden={!billValid} ref={resultRef} data-reveal="right" style={delay(0.2)} className={wizard ? "relative scroll-mt-24 overflow-hidden rounded-media bg-gradient-to-br from-bg-sky via-bg-tint to-bg-tint p-5 text-fg shadow-2xl sm:p-8" : "t15-invert t15-card relative scroll-mt-24 overflow-hidden !border-primary/20 bg-bg-tint p-5 sm:p-8"}>
         <div aria-hidden className="t15-energy-line absolute inset-x-0 top-0 h-1.5" />
         <div className="relative">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,0 +1,4 @@
+### Error
+TimeoutError: page.goto: Timeout 80000ms exceeded.
+Call log:
+  - navigating to "http://demo-t15.admin.solar.localhost:3300/ten-mien", waiting until "load"

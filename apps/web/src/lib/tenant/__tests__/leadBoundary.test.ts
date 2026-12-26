@@ -368,3 +368,12 @@ test("legacy single-site path dispatches the full cleaned t15 payload to the env
     source: "quote-cart", segment: "Hộ gia đình", province: "Đồng Nai", businessType: "Đại lý",
     estimate: { kWp: 6.5, storage: true }, items: [{ sku: "pin-550", name: "Tấm pin", qty: 3 }], page: "/gio-hang" });
 });
+
+test("parseLead rejects invalid calculator bills without requiring estimates for other leads", () => {
+  const base = { name: "[DỮ LIỆU MẪU]", phone: "0901234567", consent: true };
+  const parse = (bill: unknown) => parseLead({ ...base, estimate: { "Hóa đơn/tháng (đ)": bill } });
+  for (const bill of [0, "0", "", "-100", -100, "abc", true, "1.2", 1.234, "1234.000", null, {}, [0]]) assert.ok("error" in parse(bill), String(bill));
+  for (const bill of [1, "50.000.000", 50000000]) assert.ok("lead" in parse(bill));
+  assert.ok("lead" in parseLead(base));
+  assert.ok("lead" in parseLead({ ...base, estimate: { kWp: 5 } }));
+});

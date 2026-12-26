@@ -75,6 +75,8 @@ for (const id of ["t08", "t12", "t15"]) {
     const bill = calculator.getByLabel("Tiền điện trung bình mỗi tháng", { exact: true });
     const cost = calculator.locator("[data-calculator-cost]");
     const before = await cost.textContent();
+    await bill.fill("0");
+    await expect(calculator.locator("form")).toBeHidden();
     await bill.fill("50.000.000");
     await expect(bill).toHaveValue("50.000.000");
     await expect(cost).not.toHaveText(before ?? "");
@@ -86,7 +88,8 @@ for (const id of ["t08", "t12", "t15"]) {
     const leadId = await submitLead(form, name, form.getByRole("button", { name: /Nhận báo giá/ }));
     expect(errors).toEqual([]);
     // Segment and estimate travel with the calculator lead ("—" means missing).
-    await expectLead(page, leadId, name, { "Nguồn": "Dự toán chi phí", "Phân khúc": /[^—\s]/, "Dự toán": /\d/ });
+    await expectLead(page, leadId, name, { "Nguồn": "Dự toán chi phí", "Phân khúc": /[^—\s]/, "Dự toán": /Hóa đơn\/tháng \(đ\): 50\.000\.000/ });
+    await expect(page.locator("[data-lead-id]").filter({ hasText: name })).toHaveCount(1);
 
     if (id !== "t08") return;
     // Tenant isolation: another tenant's inbox never shows this lead.
@@ -105,6 +108,10 @@ for (const id of ["t13", "t15"]) {
     await openInbox(page, id);
     const { visitor, errors } = await visit(page, id);
     const add = visitor.locator('[data-section-type="products"]').getByRole("button", { name: "Thêm báo giá", exact: true }).first();
+    // Old clients persisted zero bills. An invalid estimate must not block a valid cart.
+    if (id === "t15") await visitor.evaluate(() => localStorage.setItem("t15-last-estimate", JSON.stringify({
+      savedAt: Date.now(), segment: "Nhà xưởng", estimate: { "Hóa đơn/tháng (đ)": "0" },
+    })));
     await hydrated(add);
     await add.click();
     const cart = visitor.locator('[data-widget="quote-cart"]');

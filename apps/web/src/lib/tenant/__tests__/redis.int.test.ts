@@ -77,3 +77,11 @@ test("Redis subscriber reconnect discards memory snapshots after a pub/sub gap",
   assert.deepEqual(await resolver.resolve(hostname), current);
   await resolver.invalidate([hostname]);
 });
+
+test("a cold tenant cache waits for its subscription before the first read", {
+  skip: !process.env.REDIS_URL && "requires Redis", timeout: 5_000,
+}, async (t) => {
+  const cache = createRedisCache(process.env.REDIS_URL!);
+  t.after(() => cache.close());
+  assert.equal(await cache.store.get(`tenancy:host:${randomUUID()}`), null);
+});

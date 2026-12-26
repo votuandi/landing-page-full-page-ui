@@ -1,0 +1,4 @@
+ POST /api/lead 200 in 19.1s (next.js: 13.8s, proxy.ts: 121ms, application-code: 5.2s)
+Tenant cache unavailable; falling back to PostgreSQL.
+[cache] Redis unavailable; rendering without cache
+[rate-limit] Redis lỗi, dùng bộ đếm bộ nhớ Error: Command timed out

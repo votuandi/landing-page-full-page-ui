@@ -1,4 +1,4 @@
-import { isVnMobile, normalizeVnPhone } from "@solar/core";
+import { hasValidEstimateBill, isVnMobile, normalizeVnPhone } from "@solar/core";
 import type { Lead } from "@solar/leads";
 
 export const str = (value: unknown, max = 300) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -29,6 +29,9 @@ export function parseLead(body: Record<string, unknown>, now = new Date()): { le
   if (!name) return { error: "Vui lòng nhập họ tên" };
   if (!isVnMobile(phone)) return { error: "Số điện thoại di động không hợp lệ" };
   if (![true, "on", "true", "1", 1].includes(body.consent as string | boolean | number)) return { error: "Vui lòng đồng ý cho phép xử lý thông tin để tư vấn và báo giá" };
+  if (!hasValidEstimateBill(body.estimate)) {
+    return { error: "Tiền điện mỗi tháng phải là số nguyên lớn hơn 0" };
+  }
   return { lead: {
     name, phone,
     zalo: str(body.zalo, 30) || undefined,

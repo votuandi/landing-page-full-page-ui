@@ -6,6 +6,9 @@ import { getTheme, themeFontCss, themeFontFiles } from "@solar/themes";
 import { themeToCss } from "@solar/tokens";
 import PresetPage from "@/components/PresetPage";
 
+// Like the section matrix, this lab resolves the selected fixture at request time.
+export const instant = false;
+
 export default async function PresetLabPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ theme?: string; subpage?: string }>;
 }) {

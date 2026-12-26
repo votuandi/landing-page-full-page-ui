@@ -11,6 +11,9 @@ const order = [
   ["site-footer", "chan-trang", undefined],
 ] as const;
 
+// Like the section matrix, this lab resolves the selected fixture at request time.
+export const instant = false;
+
 export default async function ConversionLabPage({ searchParams }: { searchParams: Promise<{ lang?: string; an?: string }> }) {
   const query = await searchParams;
   const hidden = new Set(query.an?.split(",") ?? []);
