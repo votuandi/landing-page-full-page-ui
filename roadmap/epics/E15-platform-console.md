@@ -85,9 +85,9 @@ quyền vận hành khỏi tài khoản của khách.
     đổi khi đăng nhập (D21 §5), thu hồi mọi phiên cũ.
   - Kiểm trùng tên đăng nhập **trong site** (D17), báo lỗi tiếng Việt rõ ràng.
 - **AC**:
-  - [ ] Tạo `owner@demo.vn` cho site B khi site A đã có → thành công; tạo trùng trong cùng site → báo trùng.
-  - [ ] Buộc đặt lại mật khẩu → phiên đang mở của user đó hết hiệu lực ở request kế tiếp.
-  - [ ] Không để site rơi vào trạng thái 0 owner đang hoạt động.
+  - [x] Tạo `owner@demo.vn` cho site B khi site A đã có → thành công; tạo trùng trong cùng site → báo trùng.
+  - [x] Buộc đặt lại mật khẩu → phiên đang mở của user đó hết hiệu lực ở request kế tiếp.
+  - [x] Không để site rơi vào trạng thái 0 owner đang hoạt động.
 - Phụ thuộc: S02, E7-S01 · Agent: Codex · Cỡ: M
 
 ### E15-S05 · Tính năng & permission theo site
