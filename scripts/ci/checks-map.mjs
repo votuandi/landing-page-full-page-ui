@@ -215,6 +215,16 @@ export function e2eScope(files, diff, { full = false } = {}) {
     return { name, mode: "grep", grep: [...new Set(specs.flatMap((spec) => [...tests[spec].titles]))].map(escapeRegex).join("|") };
   });
 }
+/** Bộ e2e chạy ở job `browser` của workspace.yml → số shard khi chạy trọn bộ hoặc trọn file (admin, journey, sections có job riêng). */
+const BROWSER_SHARDS = { console: 1, tenant: 4, turnstile: 1, preview: 1, production: 1 };
+/** Phạm vi từ e2eScope → `strategy.matrix.include` của job `browser`; lọc theo tên test thì không chia shard. */
+export function browserMatrix(scope) {
+  return scope.flatMap(({ name, mode, grep = "", files = [] }) => {
+    const suite = name.replace(/^e2e:/, ""), total = mode === "grep" ? 1 : BROWSER_SHARDS[suite];
+    if (!total || mode === "none") return [];
+    return Array.from({ length: total }, (_, i) => ({ suite, shard: total > 1 ? `${i + 1}/${total}` : "", grep, files: files.join(" ") }));
+  });
+}
 /** Diff -U0 của mọi spec e2e so với base (đầu vào của e2eScope). */
 export const specDiff = (base) => execFileSync("git", ["diff", "-U0", `${base}...HEAD`, "--", "tooling/visual/*.spec.ts"], { encoding: "utf8" });
 
@@ -227,12 +237,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const names = full ? Object.keys(CHECKS) : affectedChecks(files, { links: base === "--stdin" ? {} : manifestLinks(base, files) });
   if (flag === "--github-output") {
     // `<bộ>=true|false` (bộ bị ảnh hưởng) + với e2e: `<bộ>_e2e`, `<bộ>_grep`, `<bộ>_files` cho bước playwright.
-    const scope = Object.fromEntries(e2eScope(files, base === "--stdin" ? "" : specDiff(base), { full }).map((s) => [s.name, s]));
+    const suites = e2eScope(files, base === "--stdin" ? "" : specDiff(base), { full }), scope = Object.fromEntries(suites.map((s) => [s.name, s]));
     const out = Object.keys(CHECKS).flatMap((n) => {
       const key = n.replace(/^e2e:/, ""), s = scope[n];
       return [`${key}=${names.includes(n)}`, ...(n.startsWith("e2e:")
         ? [`${key}_e2e=${Boolean(s && s.mode !== "none")}`, `${key}_grep=${s?.grep ?? ""}`, `${key}_files=${s?.files?.join(" ") ?? ""}`] : [])];
-    }).join("\n");
+    }).concat(`browser=${JSON.stringify(browserMatrix(suites))}`).join("\n");
     appendFileSync(process.env.GITHUB_OUTPUT, `${out}\n`);
     console.log(out);
   } else console.log(names.join("\n"));

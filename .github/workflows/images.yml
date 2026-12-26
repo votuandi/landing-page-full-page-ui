@@ -27,15 +27,22 @@ on:
       - turbo.json
   push:
     branches: [mono-repo-multi-tenent]
+    # Commit "docs(roadmap): <ID> done" không đổi code: deploy dùng SHA của commit merge ngay trước đó.
+    paths-ignore: ['roadmap/epics/**', 'roadmap/plans/**', 'roadmap/story-history.json']
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Push mới lên PR hủy lượt cũ của chính PR đó. Push lên base và regression có nhóm riêng theo run, không bao giờ bị hủy.
+concurrency:
+  group: images-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   images:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write

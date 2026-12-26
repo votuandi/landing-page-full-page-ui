@@ -88,20 +88,33 @@ hoặc khi chạy toàn bộ. Quyền thực thi theo AGENTS.md §3 và §6. Xem
    Cứ 8 story, dòng mới trong `roadmap/story-history.json` có `regression: true`. Đây là mốc lịch, không chứng nhận pass.
    Khi push, [Full regression](.github/workflows/regression.yml) đọc các dòng mới và chạy một lần trên HEAD
    nếu có ít nhất một mốc. Các push không đến hạn chỉ kiểm lịch. Có thể chạy tay Full regression trên base.
-3. Kiểm Workspace (audit, build, DB, storage và e2e), Visual (compare, sections cả quarantine, matrix)
+3. Kiểm Workspace (audit, build, DB, storage và e2e), Visual (compare, sections cả quarantine)
    và Thumbnails trên cùng SHA. Lượt định kỳ so ảnh với cha của commit lịch sử. Kiểm ảnh theo diff vẫn chạy trên PR.
+   Matrix không nằm trong lượt định kỳ: commit lịch sử chỉ đổi tài liệu nên hai phía giống hệt nhau. PR đổi đầu vào matrix
+   đã so với base, và push sau merge dựng lại baseline với cùng kiểm tra màu, tương phản, lỗi runtime.
    Ghi URL run, SHA, kết quả và chủ xử lý vào bàn giao. Không dùng run chỉ kiểm lịch để xác nhận regression.
 4. Trước phát hành, người phụ trách phải xác nhận lượt full gần nhất đến hạn đã xanh. Nếu thất bại, thiếu run
    hoặc bị hủy, giữ phát hành, tạo việc xử lý riêng và chạy lại Full regression sau sửa. Đây là bước kiểm của
    người phát hành, repo chưa có cổng tự động chặn deploy.
+
+### Ngân sách CI: tối đa 20 phút
+
+- Mọi job trong Workspace, Visual, Thumbnails, Images có `timeout-minutes` ≤ 20 (`scripts/ci/affected.test.mjs` kiểm).
+  Job gần chạm mức này thì chia shard hoặc bỏ việc lặp; không nâng timeout, không bỏ test.
+- Mỗi bộ e2e là một job riêng (`browser` trong `workspace.yml`). Thêm bộ e2e → khai báo số shard ở `BROWSER_SHARDS`
+  trong `scripts/ci/checks-map.mjs`. Test trong bộ có shard phải tự tạo dữ liệu, không dựa vào test chạy trước.
+- Một job đỏ do hạ tầng: `gh run rerun <run> --failed` chỉ chạy lại job đó, một lần.
+- Push mới lên PR tự hủy lượt cũ. Commit chỉ đổi `roadmap/epics`, `roadmap/plans`, `roadmap/story-history.json` trên
+  base không chạy lại Workspace và Images; deploy dùng SHA của commit merge ngay trước nó.
+- GitHub chạy đồng thời khoảng 20 job. Tránh thêm job nhỏ khi có thể gộp, vì job dư phải xếp hàng.
 
 ### Khi CI kéo dài
 
 - Ghi giờ bắt đầu, thời lượng từng lệnh và SHA. Sau 30 phút báo bước chặn, thời gian dự kiến và phương án.
   Theo dõi job đang chạy theo trạng thái. Phân biệt timeout, shutdown, lỗi assertion và thiếu dữ liệu.
   Chỉ kết luận thiếu RAM khi có bằng chứng. Job admin in RAM và RSS mỗi phút, không in đối số hay biến môi trường.
-- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 4 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
-  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/4 --list` cho cả 4 chỉ số.
+- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 6 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
+  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/6 --list` cho cả 6 chỉ số.
   So danh sách với `bash scripts/local-ci.sh e2e admin --list`, đảm bảo không thiếu và không trùng.
   Bỏ `--list` để chạy thật. Tách dữ liệu dùng một lần giữa các test và kiểm từng ca có thể chạy độc lập.
 - Job bị ngắt do hạ tầng chỉ chạy lại một lần trên cùng SHA. Nếu vẫn lỗi, lưu run/job ID, bước cuối,

@@ -885,7 +885,8 @@ test("temporary password forces change; expired temporary password fails", async
   await page.getByLabel("Mật khẩu mới", { exact: true }).fill(next);
   await page.getByLabel("Nhập lại mật khẩu mới").fill(next);
   await page.getByRole("button", { name: "Lưu mật khẩu mới" }).click();
-  await expect(page.getByRole("heading", { name: "Bảo vệ quyền truy cập" })).toBeVisible();
+  // The action redirects to a page that `next dev` compiles on first visit. A retry cannot recover: the password is already changed.
+  await expect(page.getByRole("heading", { name: "Bảo vệ quyền truy cập" })).toBeVisible({ timeout: 90_000 });
 });
 
 test("editor has neither menu nor page access to restricted settings", async ({ page }, info) => {

@@ -3,8 +3,6 @@ name: Section thumbnails
 on:
   pull_request:
     branches: [mono-repo-multi-tenent]
-  push:
-    branches: [mono-repo-multi-tenent]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -14,6 +12,11 @@ on:
 
 permissions:
   contents: read
+
+# Push mới lên PR hủy lượt cũ của chính PR đó. Push lên base và regression có nhóm riêng theo run, không bao giờ bị hủy.
+concurrency:
+  group: thumbnails-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -57,7 +60,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.thumbnails == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

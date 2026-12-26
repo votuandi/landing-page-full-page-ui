@@ -68,10 +68,22 @@ test("workspace.yml: admin chia theo test khi chạy toàn bộ hoặc trọn fi
   const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
   const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
   assert.match(admin, /fail-fast: false/);
-  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/4","2/4","3/4","4/4"]' || '[""]'`));
+  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/6","2/6","3/6","4/6","5/6","6/6"]' || '[""]'`));
   assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
   assert.ok(admin.includes('--project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
   assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));
+});
+
+test("ngân sách CI: job tối đa 20 phút, push mới trên PR hủy lượt cũ, commit tài liệu không chạy lại CI", () => {
+  for (const file of ["workspace", "visual", "thumbnails", "images"]) {
+    const yml = readFileSync(join(workflows, file + ".yml"), "utf8");
+    for (const [, minutes] of yml.matchAll(/timeout-minutes: (\d+)/g)) assert.ok(Number(minutes) <= 20, `${file}: ${minutes} phút`);
+    // Nhóm rơi về run_id: push lên base và regression không hủy lẫn nhau.
+    assert.ok(yml.includes(`group: ${file}-\${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: true`), file);
+  }
+  for (const file of ["workspace", "images"]) {
+    assert.match(readFileSync(join(workflows, file + ".yml"), "utf8"), /push:\n(?: .*\n)*? +paths-ignore: \['roadmap\/epics\/\*\*'/, file);
+  }
 });
 
 test("regression sau merge gọi đủ workflow tại cùng commit và chạy cả compare", () => {

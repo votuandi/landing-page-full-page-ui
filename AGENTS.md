@@ -74,6 +74,7 @@ Không tự gắn nhãn `regression` hoặc đẩy commit rỗng. Chỉ yêu c�
 cần kiểm hình mà bảng không bật → sửa bảng (kèm test trong `checks-map.test.mjs`), không chạy tay.
 Trước test/e2e: `node scripts/agents/doctor.mjs`; lệnh dài qua `doctor.mjs run --idle <phút> -- <lệnh>` (dừng khi treo).
 Sau 30 phút kể từ lúc bắt đầu story, báo thời gian đã dùng, bước chặn và dự kiến tiếp theo. Báo ngay khi lỗi hạ tầng lặp lại.
+**Ngân sách CI ≤ 20 phút** cho mọi job: gần chạm thì chia shard hoặc bỏ việc lặp, không nâng timeout, không bỏ test ([quy tắc](TESTING.md#ngân-sách-ci-tối-đa-20-phút)).
 Chỉ retry job hạ tầng một lần trên cùng SHA khi có bằng chứng. Lần hai cùng lỗi → `CI_BLOCKED`, lưu log và bàn giao.
 Tách lỗi đã tái hiện trên base thành việc riêng, giữ check đang đỏ và không tự bỏ qua điều kiện merge.
 Chỉ dùng lại CI cho Markdown khi `scripts/ci/reuse-run.mjs` xác nhận và ghi run nguồn.

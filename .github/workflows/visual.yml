@@ -34,6 +34,11 @@ permissions:
   contents: read
   actions: read
 
+# Push mới lên PR hủy lượt cũ của chính PR đó. Push lên base và regression có nhóm riêng theo run, không bao giờ bị hủy.
+concurrency:
+  group: visual-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Bộ kiểm theo file đổi (scripts/ci/checks-map.mjs, cùng bảng với /run-story): matrix chỉ chạy khi đầu vào của nó đổi.
   changes:
@@ -106,7 +111,7 @@ jobs:
     needs: changes
     if: (inputs.periodic || github.event_name == 'pull_request') && (needs.changes.outputs.visual == 'true' || needs.changes.outputs.sections_e2e == 'true')
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -185,16 +190,46 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
-  matrix:
+  # Build web một lần; trước đây 32 shard mỗi shard tự build lại (~75 s x 32).
+  matrix-build:
     needs: changes
-    if: (inputs.periodic || github.event_name == 'pull_request' || github.ref == 'refs/heads/mono-repo-multi-tenent') && needs.changes.outputs.matrix == 'true'
+    # Không chạy trong regression: story-history đổi ở commit tài liệu nên HEAD^ và HEAD giống hệt nhau về pixel. PR đổi đầu
+    # vào của matrix đã so với base của nó, và push sau merge dựng lại baseline với cùng kiểm tra màu, tương phản, lỗi runtime.
+    if: ${{ !inputs.periodic && (github.event_name == 'pull_request' || github.ref == 'refs/heads/mono-repo-multi-tenent') && needs.changes.outputs.matrix == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=web
+      - name: Pack build output (Next.js and workspace dependencies)
+        shell: bash
+        run: |
+          shopt -s nullglob
+          tar --exclude=apps/web/.next/cache --exclude=apps/web/.next/standalone -czf "$RUNNER_TEMP/web-build.tgz" \
+            apps/web/.next packages/*/dist packages/*/generated
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-web-build
+          path: ${{ runner.temp }}/web-build.tgz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  matrix:
+    needs: matrix-build
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
-    timeout-minutes: 25
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         project: [matrix-mobile-390-light, matrix-mobile-390-dark, matrix-desktop-1440-light, matrix-desktop-1440-dark]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -211,11 +246,11 @@ jobs:
           key: visual-chromium-${{ runner.os }}-${{ hashFiles('tooling/visual/package.json') }}
       - run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
       - name: Restore complete matrix baseline or generate this shard at exact base
-        if: inputs.periodic || github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_REF: ${{ inputs.periodic && 'HEAD^' || format('origin/{0}', github.base_ref) }}
+          BASE_REF: origin/${{ github.base_ref }}
         run: |
           snapshot_dir="$GITHUB_WORKSPACE/tooling/visual/__screenshots__/linux"
           merge_base=$(git merge-base HEAD "$BASE_REF")
@@ -237,23 +272,27 @@ jobs:
               pnpm --filter web exec next build --webpack
             )
             VISUAL_WEB_ROOT="$baseline_root" pnpm --filter @solar/visual matrix:update \
-              --project=${{ matrix.project }} --shard=${{ matrix.shard }}/8
+              --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
           fi
-      - run: pnpm turbo run build --filter=web
-      - name: Generate baseline shard (budget 6 minutes)
-        if: github.event_name != 'pull_request' && !inputs.periodic
-        run: pnpm --filter @solar/visual matrix:update --project=${{ matrix.project }} --shard=${{ matrix.shard }}/8
-        timeout-minutes: 6
-      - name: Compare section shard (budget 6 minutes)
-        if: inputs.periodic || github.event_name == 'pull_request'
+      - uses: actions/download-artifact@v4
+        with:
+          name: matrix-web-build
+          path: ${{ runner.temp }}
+      - run: tar -xzf "$RUNNER_TEMP/web-build.tgz"
+      - name: Generate baseline shard (budget 10 minutes)
+        if: github.event_name != 'pull_request'
+        run: pnpm --filter @solar/visual matrix:update --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
+        timeout-minutes: 10
+      - name: Compare section shard (budget 10 minutes)
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           rm -f tooling/visual/test-results/matrix-run.json
-          pnpm --filter @solar/visual matrix:test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/8 \
+          pnpm --filter @solar/visual matrix:test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4 \
             || node scripts/ci/visual-intended.mjs tooling/visual/test-results/matrix-run.json
-        timeout-minutes: 6
+        timeout-minutes: 10
       - run: pnpm --filter @solar/visual matrix:report
         if: always()
       - uses: actions/upload-artifact@v4
@@ -268,7 +307,7 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: success() && github.event_name != 'pull_request' && !inputs.periodic
+        if: success() && github.event_name != 'pull_request'
         with:
           name: matrix-baseline-${{ matrix.project }}-${{ matrix.shard }}
           path: tooling/visual/__screenshots__/linux

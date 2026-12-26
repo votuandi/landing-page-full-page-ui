@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync } from "node:fs";
-import { affectedChecks, e2eScope, CHECKS, workspaceLinks } from "./checks-map.mjs";
+import { affectedChecks, browserMatrix, e2eScope, CHECKS, workspaceLinks } from "./checks-map.mjs";
 
 test("E14-S02: journey là smoke chạy cả file cho mọi thay đổi luồng chuyển đổi", () => {
   assert.equal(CHECKS["e2e:journey"]?.cmd, "bash scripts/local-ci.sh e2e journey");
@@ -286,4 +286,16 @@ test("e2eScope: tên test bị git cắt trong dòng hunk vẫn chỉ chạy tes
   assert.equal(at('test.describe("nhóm test có tên rất dài mà git đã cắt mất').mode, "files");
   // Đổi helper cấp file ngay sau một test tên dài vẫn chạy cả file.
   assert.equal(at(cut(line, 80), "+const helper = 1;").mode, "files");
+});
+
+test("browserMatrix: mỗi bộ e2e một job, tenant chia shard khi chạy trọn, lọc tên test giữ một job", () => {
+  const full = browserMatrix(e2eScope([], "", { full: true }));
+  assert.deepEqual(full.map(({ suite, shard }) => suite + shard).sort(),
+    ["console", "preview", "production", "tenant1/4", "tenant2/4", "tenant3/4", "tenant4/4", "turnstile"]);
+  assert.deepEqual(browserMatrix([{ name: "e2e:tenant", mode: "grep", grep: "a|b" }, { name: "e2e:console", mode: "files", files: ["x.spec.ts"] },
+    { name: "e2e:preview", mode: "none" }, { name: "e2e:admin", mode: "full" }]),
+  [{ suite: "tenant", shard: "", grep: "a|b", files: "" }, { suite: "console", shard: "", grep: "", files: "x.spec.ts" }]);
+  // Bộ e2e mới phải có job: khai báo trong BROWSER_SHARDS hoặc thêm vào danh sách có job riêng ở đây.
+  const own = ["e2e:admin", "e2e:journey", "e2e:sections"], covered = new Set([...own, ...full.map(({ suite }) => "e2e:" + suite)]);
+  assert.deepEqual(Object.keys(CHECKS).filter(name => name.startsWith("e2e:") && !covered.has(name)), []);
 });

@@ -219,7 +219,7 @@ Playwright JSON reporter và node tương phản < AA. Đỏ = lỗi tương ph�
 đánh giá được; không có violation không đồng nghĩa đã chứng nhận AA. Lỗi tương phản chỉ ghi report, màu ngoài token
 và snapshot sai làm test fail. JSON từng ô ở `test-results/matrix/**/cells.json`, tổng lượt chạy ở `test-results/matrix-run.json`;
 output được Playwright làm mới mỗi lượt để không lấy kết quả cũ. Report/baseline/output không commit.
-CI chạy bốn project × tám shard độc lập, ngân sách sinh baseline/so ảnh mỗi shard vẫn 6 phút; fallback exact-base sinh đúng shard
+CI chạy bốn project × bốn shard độc lập trên một bản build web chung (`matrix-build`), ngân sách sinh baseline/so ảnh mỗi shard 10 phút; fallback exact-base sinh đúng shard
 trước so sánh. Legacy/lab và `test:sections` chạy trong job riêng để matrix không cắt mất coverage đó.
 Mỗi shard upload report/JSON/trace 14 ngày kể cả khi fail. Report giữ partial cells và ghi “Lượt chạy bị ngắt” nếu
 JSON reporter chưa hoàn tất; trạng thái test lỗi vẫn do Playwright/CI quyết định. Thời gian CI cần xác nhận trên PR.
