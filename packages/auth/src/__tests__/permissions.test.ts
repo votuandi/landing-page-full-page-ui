@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { effectivePermissions, PERMISSIONS, PERMISSION_GROUPS, PERMISSION_LABELS, ROLE_PERMISSIONS } from "../permissions.ts";
+import { deniedPermissions, denyPermissions, effectivePermissions, PERMISSIONS, PERMISSION_AREAS, PERMISSION_GROUPS, PERMISSION_LABELS, ROLE_PERMISSIONS } from "../permissions.ts";
+
+test("khu vực CMS phân hoạch đủ mỗi quyền đúng một lần", () => {
+  assert.deepEqual(PERMISSION_AREAS.flatMap(area => area.permissions).sort(), [...PERMISSIONS].sort());
+  assert.deepEqual(PERMISSION_AREAS.find(area => area.label === "Bảo mật tài khoản")?.permissions, PERMISSION_GROUPS["account.security"]);
+});
+
+test("deny mọi vai trò kể cả ghost, chỉ trừ quyền đã chọn", () => {
+  for (const role of Object.keys(ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]) {
+    for (const kind of ["user", "ghost"] as const) {
+      const input = { role, kind, audience: "admin" as const };
+      const before = effectivePermissions(input);
+      const policy = denyPermissions({ allow: ["users.manage"] }, ["media.view"]);
+      assert.deepEqual([...effectivePermissions({ ...input, policy })], [...before].filter(p => p !== "media.view"));
+    }
+  }
+});
+
+test("round-trip: mở nhóm, giữ khóa và tên lạ, ghi deny theo thứ tự chuẩn", () => {
+  const policy = { future: { flag: true }, deny: ["account.security", "future.read", "media.view", "media.view"] };
+  const denied = deniedPermissions(policy);
+  assert.deepEqual(denied, new Set([...PERMISSION_GROUPS["account.security"], "media.view"]));
+  const saved = denyPermissions(policy, denied);
+  assert.deepEqual(saved, { future: policy.future, deny: ["future.read", "media.view", ...PERMISSION_GROUPS["account.security"]] });
+  const owner = { role: "owner", audience: "admin" } as const;
+  assert.deepEqual(effectivePermissions({ ...owner, policy: saved }), effectivePermissions({ ...owner, policy }));
+  assert.deepEqual(denyPermissions(policy, []), { future: policy.future, deny: ["future.read"] });
+  assert.deepEqual(denyPermissions("invalid", []), { deny: [] });
+});
 
 test("site.backup is owner-only", () => {
   for (const role of ["owner", "admin", "editor", "staff", "viewer", "client"] as const) {
