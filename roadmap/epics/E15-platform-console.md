@@ -90,7 +90,7 @@ quyền vận hành khỏi tài khoản của khách.
   - [x] Không để site rơi vào trạng thái 0 owner đang hoạt động.
 - Phụ thuộc: S02, E7-S01 · Agent: Codex · Cỡ: M
 
-### E15-S05 · Tính năng & permission theo site
+### E15-S05 · Tính năng & permission theo site ✅ · PR [#108](https://github.com/votuandi/landing-page-full-page-ui/pull/108) · CI [Workspace](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/51936039391)
 **Là** super admin, **tôi muốn** bật/tắt từng tính năng và permission cho một site, **để** tặng dùng thử, xử lý ngoại lệ hợp đồng
 hoặc giữ lại quyền tự quản (vd. tên miền do đội vận hành quản lý).
 - **Chi tiết**:
