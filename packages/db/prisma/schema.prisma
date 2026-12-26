@@ -370,6 +370,7 @@ model Domain {
   verificationToken String
   lastCheckedAt     DateTime?
   checkRequestedAt  DateTime?
+  redirectUntil     DateTime?
   verifiedAt        DateTime?
   sslProvider       SslProvider  @default(caddy)
   cfHostnameId      String?
@@ -381,6 +382,7 @@ model Domain {
   @@unique([tenantId, id])
   @@index([tenantId])
   @@index([tenantId, siteId])
+  @@index([redirectUntil])
 }
 
 model Site {
@@ -892,4 +894,5 @@ model AuditLog {
   @@unique([tenantId, id])
   @@index([tenantId])
   @@index([tenantId, createdAt])
+  @@index([createdAt, id])
 }
