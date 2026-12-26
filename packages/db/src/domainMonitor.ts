@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { invalidationJob, tenantTag } from "@solar/cache";
+import { readSettings } from "@solar/platform";
 import { can } from "@solar/plans";
 import type { Domain } from "../generated/client.ts";
-import { loadDisabledFeatures, platformClient, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, platformClient, readRuntimeSettings, type PlatformDb } from "./client.ts";
 import { platformHost } from "./siteDomains.ts";
 import { tenantTransaction } from "./tenantTransaction.ts";
 
@@ -20,14 +21,14 @@ export function domainMonitor(db: PlatformDb) {
   const client = platformClient(db);
   return {
     async scan(platform: string, provider: Domain["sslProvider"], after?: string) {
-      const disabled = await loadDisabledFeatures(db);
+      const settings = await loadRuntimeSettings(db);
       return client.$transaction(async tx => {
         await tx.auditLog.create({ data: { actorType: "system", action: "domain.monitor", entity: "Domain" } });
         const page = await tx.domain.findMany({
           where: { sslProvider: provider, status: "active", id: { gt: after } },
           orderBy: { id: "asc" }, take: 100, include: { tenant: true },
         });
-        const rows = page.filter(row => !platformHost(row.hostname, platform) && can(row.tenant, "customDomain", { disabled }))
+        const rows = page.filter(row => !platformHost(row.hostname, platform) && can(row.tenant, "customDomain", settings))
           .map(({ tenant: _, ...domain }) => domain);
         return { rows, after: page.length === 100 ? page.at(-1)?.id : undefined };
       });
@@ -40,8 +41,8 @@ export function domainMonitor(db: PlatformDb) {
         // Serialize with Cloudflare sync so an in-flight poll cannot undo this DNS decision.
         await tx.$queryRaw`SELECT id FROM public."Site" WHERE "tenantId" = ${tenantId}::uuid AND id = ${siteId}::uuid FOR UPDATE`;
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-        const [settings] = await tx.$queryRaw<{ features: string[] }[]>`SELECT public.platform_disabled_features() AS features`;
-        if (!can(tenant, "customDomain", { disabled: settings.features })) return;
+        const settings = await readRuntimeSettings(tx);
+        if (!can(tenant, "customDomain", settings)) return;
         // statusSince identifies the current active period even when a Cloudflare poll changes updatedAt.
         const [current] = await tx.domain.updateManyAndReturn({
           where: { tenantId, siteId, id, hostname, verificationToken, sslProvider, cfHostnameId, statusSince, status: "active" },
@@ -66,6 +67,9 @@ export function domainMonitor(db: PlatformDb) {
       return tenantTransaction(db, tenantId, async tx => {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true } });
         await tx.auditLog.create({ data: { tenantId, actorType: "system", action: "domain.admins", entity: "PlatformAdmin" } });
+        const alerts = await tx.platformSetting.findMany({ where: { key: "ops.alerts" } });
+        const { emails } = readSettings(alerts)["ops.alerts"];
+        if (emails.length) return emails.map(email => ({ id: email, email, tenant }));
         const admins = await tx.platformAdmin.findMany({
           where: { status: "active" }, select: { id: true, email: true }, orderBy: { id: "asc" },
         });

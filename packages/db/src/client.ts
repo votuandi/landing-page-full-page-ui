@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/client.ts";
+import { readSettings, type PlatformSettings } from "@solar/platform";
+import { PrismaClient, type Prisma } from "../generated/client.ts";
 import { assertNoCrossTenantConnect, assertNoPlatformTraversal } from "./tenantGuard.ts";
 import { assertTenantScoped, MissingTenantError, optionalTenantModels, tenantModels } from "./tenantScope.ts";
 import type { HostRecord, SlugRecord } from "./repository.ts";
@@ -112,9 +113,14 @@ export async function resolveTenantSlug(db: Db | PlatformDb, slug: string): Prom
   return rows[0] ?? null;
 }
 
-// Kill switch names (D19) through the SECURITY DEFINER bridge; callers filter unknown features.
-export async function loadDisabledFeatures(db: Db | PlatformDb): Promise<string[]> {
+export type RuntimeSettings = { disabled: string[]; trialDays: number; maintenance: PlatformSettings["cms.maintenance"] };
+/** Platform settings the public apps need (D19), through the SECURITY DEFINER bridge; app_runtime cannot read the table. */
+export async function readRuntimeSettings(client: Pick<Prisma.TransactionClient, "$queryRaw">): Promise<RuntimeSettings> {
+  const [row] = await client.$queryRaw<{ settings: Record<string, unknown> }[]>`SELECT public.platform_runtime_settings() AS settings`;
+  const settings = readSettings(Object.entries(row.settings).map(([key, value]) => ({ key, value })));
+  return { disabled: settings["features.disabled"], trialDays: settings["site.defaults"].trialDays, maintenance: settings["cms.maintenance"] };
+}
+export async function loadRuntimeSettings(db: Db | PlatformDb): Promise<RuntimeSettings> {
   await checkConnection(db);
-  const rows = await internalClient(db).$queryRaw<{ features: string[] }[]>`SELECT public.platform_disabled_features() AS features`;
-  return rows[0]?.features ?? [];
+  return readRuntimeSettings(internalClient(db));
 }

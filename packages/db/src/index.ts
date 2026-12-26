@@ -1,8 +1,8 @@
-export { createDb, createPlatformDb, checkConnection, loadDisabledFeatures, POOL_BUDGET } from "./client.ts";
+export { createDb, createPlatformDb, checkConnection, loadRuntimeSettings, POOL_BUDGET } from "./client.ts";
 export { reserveUpload, uploadInput, mediaUsage, completeUpload, cancelUpload, promoteMedia, rejectMedia, expireStaleMedia, publishMedia, MediaError, MediaQuotaError } from "./media.ts";
 export { mediaVariantsSchema } from "./media.ts";
 export type { Promotion, MediaVariant } from "./media.ts";
-export type { Db, PlatformDb } from "./client.ts";
+export type { Db, PlatformDb, RuntimeSettings } from "./client.ts";
 export { withTenantTransaction } from "./tenantTransaction.ts";
 export type { TransactionOptions } from "./tenantTransaction.ts";
 export { saveDraft, publishPage, restorePageVersion, restoreSnapshotSchema, RevisionConflictError, StructureError } from "./publish.ts";

@@ -4,7 +4,7 @@ import { pageTag } from "@solar/cache";
 import { canUse } from "@solar/plans";
 import { isLandingSlug } from "@solar/presets";
 import { pageConfigSchema } from "@solar/sections";
-import { loadDisabledFeatures, type Db, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, type Db, type PlatformDb } from "./client.ts";
 import { tenantTransaction, withTenantTransaction } from "./tenantTransaction.ts";
 import { forTenant } from "./repository.ts";
 import { StructureError } from "./publish.ts";
@@ -31,12 +31,12 @@ const saveSchema = z.discriminatedUnion("action", [
 export type SaveAbTestInput = z.input<typeof saveSchema>;
 
 export async function saveAbTest(db: Db | PlatformDb, tenantId: string, raw: SaveAbTestInput) {
-  const input = saveSchema.parse(raw, { error: z.locales.vi().localeError }), disabled = await loadDisabledFeatures(db);
+  const input = saveSchema.parse(raw, { error: z.locales.vi().localeError }), settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const page = await repo.page.get(input.pageId);
     if (!page) throw new SiteSettingsError("Không tìm thấy trang", 404);
     const site = await repo.site.first({ where: { id: page.siteId }, include: { tenant: true } });
-    if (!site || !canUse(site.tenant, { disabled })("abTest")) throw new StructureError("Gói không cho thử nghiệm A/B");
+    if (!site || !canUse(site.tenant, settings)("abTest")) throw new StructureError("Gói không cho thử nghiệm A/B");
     if (page.kind !== "landing" || !page.slug || !isLandingSlug(page.slug)) throw new StructureError("Chỉ được thử nghiệm trên trang landing");
     // Lock the page before reading the current test: simultaneous starts must share one id.
     await repo.page.update(page.id, { updatedAt: new Date() });

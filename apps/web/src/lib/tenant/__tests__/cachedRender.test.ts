@@ -89,6 +89,8 @@ test("kill-switch snapshot breaks the UI key at the first refreshed read, withou
   assert.equal(bodyCanUse(refreshed), false, "use the request snapshot even when an inner site read is stale");
   const key = tenantRenderKey({ ...site, entitlements: { ...site.entitlements, disabled: ["shorts", "calculator"] } }, false);
   assert.equal(key.disabled, '["calculator","shorts"]');
+  // A new trial length is a new render, not a reuse of the old one.
+  assert.notDeepEqual(tenantRenderKey({ ...site, entitlements: { ...site.entitlements, trialDays: 30 } }, false), tenantRenderKey(site, false));
 });
 
 test("a deletion barrier cannot split an accepted outcome from its body", async () => {

@@ -2,6 +2,7 @@ import { domainMonitor } from "./domainMonitor.ts";
 import { domainVerification } from "./domainVerification.ts";
 import { cloudflareRepository } from "./cloudflare.ts";
 import { platformAdmins } from "./platformAdmins.ts";
+import { platformSettings } from "./platformSettings.ts";
 import { platformAudit } from "./platformAudit.ts";
 import { platformCustomers } from "./platformCustomers.ts";
 import { platformSites } from "./platformSites.ts";
@@ -198,7 +199,7 @@ function platformRepository(db: PlatformDb) {
     },
     admins: platformAdmins(db), customers: platformCustomers(db), sites: platformSites(db), audit: platformAudit(db), siteUsers: platformSiteUsers(db),
     customer: client.customer, platformAdmin: client.platformAdmin, platformSession: client.platformSession,
-    ghostGrant: client.ghostGrant, platformSetting: client.platformSetting,
+    ghostGrant: client.ghostGrant, settings: platformSettings(db),
     outbox: outboxRepository(db),
     billing: { run: (options?: { now?: Date }) => runBillingCron(db, options) },
     sectionContents: { purgeRemoved: (options?: { now?: Date }) => purgeRemoved(db, options) },

@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
 import { invalidationJob, tenantTag } from "@solar/cache";
 import { assertWithinLimit, can, EntitlementError, limit } from "@solar/plans";
-import { isPlatformDb, loadDisabledFeatures, type Db, type PlatformDb } from "./client.ts";
+import { isPlatformDb, loadRuntimeSettings, type RuntimeSettings, type Db, type PlatformDb } from "./client.ts";
 import { tenantTransaction } from "./tenantTransaction.ts";
 
 const messages = {
@@ -37,10 +37,10 @@ export function normalizeApex(raw: string, platform: string) {
 }
 
 type Tx = Parameters<Parameters<typeof tenantTransaction>[2]>[0];
-async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, disabled: string[]) {
+async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, settings: RuntimeSettings) {
   const site = await tx.site.findFirst({ where: { tenantId, id: siteId }, select: { tenant: true } });
   if (!site) throw new SiteDomainError("missing");
-  const enabled = can(site.tenant, "customDomain", { disabled });
+  const enabled = can(site.tenant, "customDomain", settings);
   const domains = await tx.domain.findMany({ where: { tenantId, siteId }, orderBy: { hostname: "asc" },
     select: { id: true, hostname: true, status: true, statusSince: true, isPrimary: true, sslProvider: true, cfHostnameId: true, lastCheckedAt: true, checkRequestedAt: true, redirectUntil: true, verificationToken: true } });
   const used = new Set<string>();
@@ -58,9 +58,9 @@ async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, 
 }
 
 export async function listSiteDomains(db: Db | PlatformDb, scope: Scope) {
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   return tenantTransaction(db, scope.tenantId, async tx => {
-    const { model } = await readDomains(tx, scope, disabled);
+    const { model } = await readDomains(tx, scope, settings);
     if (isPlatformDb(db)) await tx.auditLog.create({ data: { tenantId: scope.tenantId, actorType: "platform_admin",
       actorId: scope.actorId, action: "domain.list", entity: "Site", entityId: scope.siteId } });
     return model;
@@ -69,12 +69,12 @@ export async function listSiteDomains(db: Db | PlatformDb, scope: Scope) {
 
 export async function changeSiteDomain(db: Db | PlatformDb, scope: Scope, command: Command) {
   const { tenantId, siteId, actorId, ghostGrantId } = scope;
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   try {
     await tenantTransaction(db, tenantId, async tx => {
       // Site.tenantId is unique. Lock before counting so two requests cannot claim the last slot.
       await tx.$queryRaw`SELECT id FROM public."Site" WHERE "tenantId" = ${tenantId}::uuid AND id = ${siteId}::uuid FOR UPDATE`;
-      const { tenant, model } = await readDomains(tx, scope, disabled);
+      const { tenant, model } = await readDomains(tx, scope, settings);
       if (!model.enabled) throw new SiteDomainError("disabled");
       let hostname: string;
       const hosts = model.rows.map(row => row.hostname);

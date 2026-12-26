@@ -2,7 +2,7 @@ import { queueDomainWarning } from "./domainMonitor.ts";
 import { invalidationJob, tenantTag } from "@solar/cache";
 import { can } from "@solar/plans";
 import type { Domain } from "../generated/client.ts";
-import { loadDisabledFeatures, platformClient, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, platformClient, type PlatformDb } from "./client.ts";
 
 type Candidate = Pick<Domain, "id" | "tenantId" | "siteId" | "hostname" | "updatedAt" | "verificationToken" | "status" | "cfHostnameId">;
 type Attempt = { postPending: boolean; beginPost(): Promise<void>; rejectPost(): Promise<void> };
@@ -31,14 +31,14 @@ export function cloudflareRepository(db: PlatformDb) {
       return rows.map(row => ({ ...row, platform }));
     }),
     async sync({ platform: _platform, ...row }: Candidate & { platform: string }, reconcile: (current: Candidate & Attempt) => Promise<Result | undefined>) {
-      const disabled = await loadDisabledFeatures(db);
+      const settings = await loadRuntimeSettings(db);
       const { tenantId, siteId, id, hostname } = row;
       // Same lock order as changeSiteDomain. Keep the bounded provider request inside
       // the lock so removal cannot release a hostname between POST and saving its ID.
       await client.$transaction(async tx => {
         await tx.$queryRaw`SELECT id FROM public."Site" WHERE "tenantId" = ${tenantId}::uuid AND id = ${siteId}::uuid FOR UPDATE`;
         const current = await tx.domain.findFirst({ where: { ...row, sslProvider: "cloudflare" }, include: { tenant: true } });
-        if (!current || (current.status !== "removed" && !can(current.tenant, "customDomain", { disabled }))) return;
+        if (!current || (current.status !== "removed" && !can(current.tenant, "customDomain", settings))) return;
         const audit = { tenantId, actorType: "system" as const, entity: "Domain", entityId: id };
         const latest = !current.cfHostnameId && await tx.auditLog.findFirst({
           where: { ...audit, action: { in: ["domain.cf.post", "domain.cf.resolved"] } },

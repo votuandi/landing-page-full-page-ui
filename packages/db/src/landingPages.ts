@@ -5,7 +5,7 @@ import { canUse, limit } from "@solar/plans";
 import { getPreset, isLandingSlug, landingSlugIssue, PAGE_TEMPLATES, pageSettingsSchema, siteStructureOf, validateSiteStructure, type PageTemplateId } from "@solar/presets";
 import { pageConfigSchema, sectionRegistry } from "@solar/sections";
 import type { Prisma } from "../generated/client.ts";
-import { loadDisabledFeatures, type Db, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, type Db, type PlatformDb } from "./client.ts";
 import { withTenantTransaction } from "./tenantTransaction.ts";
 import { StructureError } from "./publish.ts";
 import { SiteSettingsError } from "./siteSettings.ts";
@@ -30,11 +30,11 @@ const descriptors = (value: unknown) => pageConfigSchema.parse({ sections: Array
   ? value.map(section => ({ ...section, data: undefined })) : value }).sections.map(({ data: _data, ...section }) => section);
 
 export async function createLandingPage(db: Db | PlatformDb, tenantId: string, raw: CreateLandingPageInput) {
-  const input = createSchema.parse(raw, { error: z.locales.vi().localeError }), disabled = await loadDisabledFeatures(db);
+  const input = createSchema.parse(raw, { error: z.locales.vi().localeError }), settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const site = await repo.site.first({ where: { id: input.siteId }, include: { tenant: true } });
     if (!site) throw new SiteSettingsError("Không tìm thấy website", 404);
-    const can = canUse(site.tenant, { disabled });
+    const can = canUse(site.tenant, settings);
     if (!can("landingPages")) throw new StructureError("Gói không cho tạo landing page");
     // Serialize count + insert; an expected catalog also prevents overwriting a concurrent catalog edit.
     const locked = await repo.site.update(site.id, { pageTypes: site.pageTypes }, { pageTypes: { equals: site.pageTypes } });
@@ -78,13 +78,13 @@ export async function createLandingPage(db: Db | PlatformDb, tenantId: string, r
 }
 
 export async function savePageSettings(db: Db | PlatformDb, tenantId: string, raw: SavePageSettingsInput) {
-  const input = settingsSchema.parse(raw, { error: z.locales.vi().localeError }), disabled = await loadDisabledFeatures(db);
+  const input = settingsSchema.parse(raw, { error: z.locales.vi().localeError }), settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const page = await repo.page.get(input.pageId);
     if (!page) throw new SiteSettingsError("Không tìm thấy trang", 404);
     if (!page.slug || !isLandingSlug(page.slug)) throw new StructureError("Chỉ được cài đặt trang landing");
     const site = await repo.site.first({ where: { id: page.siteId }, include: { tenant: true } });
-    if (!site || !canUse(site.tenant, { disabled })("landingPages")) throw new StructureError("Gói không cho cài đặt landing page");
+    if (!site || !canUse(site.tenant, settings)("landingPages")) throw new StructureError("Gói không cho cài đặt landing page");
     await repo.page.update(page.id, { title: input.title, settings: input.settings });
     // Read after acquiring the page write lock: a concurrent first publish must invalidate the new settings too.
     const saved = (await repo.page.get(page.id))!;

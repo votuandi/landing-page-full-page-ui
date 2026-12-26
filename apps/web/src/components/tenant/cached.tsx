@@ -14,10 +14,10 @@ import { JsonLd, loadSystemPage, SystemContent, SystemFrame } from "@/components
 import { tenantMediaResolver } from "@/lib/tenant/media";
 import { AbTestContent } from "./AbTestContent";
 
-async function cachedSite({ tenantId, siteId, locale, disabled, preview, themeId }: Key) {
+async function cachedSite({ tenantId, siteId, locale, disabled, trialDays, preview, themeId }: Key) {
   const site = await loadTenantSite(tenantId, siteId, locale, preview);
   if (!site) throw new Error(`[tenant] site ${siteId} vanished inside a cached render`);
-  const snapshot = { ...site, entitlements: { ...site.entitlements, disabled: JSON.parse(disabled) as TenantSite["entitlements"]["disabled"] } };
+  const snapshot = { ...site, entitlements: { ...site.entitlements, disabled: JSON.parse(disabled) as TenantSite["entitlements"]["disabled"], trialDays } };
   return preview ? applyPreviewTheme(snapshot, themeId) : snapshot;
 }
 
