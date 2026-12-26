@@ -20,13 +20,17 @@ export function domainVerification(db: PlatformDb, platform: string) {
         ] },
         take: 100, orderBy: { id: "asc" }, include: { tenant: true },
       });
-      if (rows.length) {
-        const tenants = new Set(rows.map(row => row.tenantId));
-        await client.auditLog.createMany({ data: Array.from(tenants, tenantId => ({
+      // A tenant can be deleted after the read. Hold the ones still there so their audit rows are valid; skip the rest.
+      const live = await client.$transaction(async tx => {
+        const tenants = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM public."Tenant"
+          WHERE id = ANY(${rows.map(row => row.tenantId)}::uuid[]) ORDER BY id FOR KEY SHARE`;
+        await tx.auditLog.createMany({ data: tenants.map(({ id: tenantId }) => ({
           tenantId, actorType: "system" as const, action: "domain.scan", entity: "Domain",
         })) });
-      }
-      return { after: rows.at(-1)?.id, rows: rows.filter(row => !platformHost(row.hostname, platform) && eligible(row.tenant, disabled)).map(({ tenant: _, ...domain }) => domain) };
+        return new Set(tenants.map(tenant => tenant.id));
+      });
+      return { after: rows.at(-1)?.id, rows: rows.filter(row => live.has(row.tenantId) && !platformHost(row.hostname, platform) && eligible(row.tenant, disabled))
+        .map(({ tenant: _, ...domain }) => domain) };
     },
     async allow(hostname: string) {
       if (platformHost(hostname, platform)) return false;
