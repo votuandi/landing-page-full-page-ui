@@ -607,6 +607,18 @@ test("E15-S05 tính năng, giới hạn và quyền", async ({ page }) => {
       await expect(expired.getByLabel("Hết hạn")).toHaveValue("");
     });
 
+    await test.step("override hết hạn: chọn sẵn mức của gói, lưu lại không thành vô thời hạn", async () => {
+      const users = await edit(page, '[data-limit="users"]');
+      await expect(users.getByLabel("Cộng thêm")).toHaveValue("");
+      await expect(users.getByLabel("Hết hạn")).toHaveValue("");
+      const form = page.locator('[data-feature="dealer"]').getByRole("form");
+      await expect(form.getByLabel("Override")).toHaveValue("default");
+      await form.getByLabel("Lý do").fill("Lưu lại");
+      await form.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(cell(page, '[data-feature="dealer"]', "override")).toContainText("Mặc định");
+      expect(featureState().featureOverrides).not.toHaveProperty("dealer");
+    });
+
     await test.step("bật giỏ báo giá khi thiếu danh mục sản phẩm báo rõ vì sao chưa chạy", async () => {
       const form = await edit(page, '[data-feature="quoteCart"]');
       await form.getByLabel("Override").selectOption("on");
@@ -660,7 +672,7 @@ test("E15-S05 tính năng, giới hạn và quyền", async ({ page }) => {
       expect(featureState().permissionPolicy).toEqual({ deny: ["domains.manage"] });
       await page.goto(`/site/${id}?tab=nhat-ky`);
       const log = page.locator('[data-audit="tenant.plan.change"]');
-      await expect(log).toHaveCount(6);
+      await expect(log).toHaveCount(7);
       await log.first().locator("summary").click();
       await expect(log.first()).toContainText("Đội vận hành quản lý");
     });
