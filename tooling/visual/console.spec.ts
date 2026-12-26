@@ -267,8 +267,8 @@ test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdom
       await page.getByRole("form", { name: "Thông tin customer" }).evaluate((form: HTMLFormElement) => { form.noValidate = true; });
       await page.getByRole("button", { name: "Lưu customer" }).click();
       await expect(page.locator('p[role="alert"]')).toBeVisible();
-      await page.getByLabel("Tên công ty").fill(company);
-      await page.getByLabel("Người liên hệ").fill("[DỮ LIỆU MẪU] Liên hệ");
+      await expect(page.getByLabel("Tên công ty")).toHaveValue(company);
+      await expect(page.getByLabel("Người liên hệ")).toHaveValue("[DỮ LIỆU MẪU] Liên hệ");
       await page.getByLabel("Số điện thoại").fill("0900000153");
       await page.getByRole("button", { name: "Lưu customer" }).click();
       await expect(page).toHaveURL(/\/customer\/[0-9a-f-]{36}\?ok=/);
@@ -392,6 +392,10 @@ test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt
     await page.getByRole("navigation", { name: "Phân trang" }).getByRole("link").last().click();
     await expect(page.getByRole("article")).toHaveCount(5);
     await expect(page.getByRole("search").getByLabel("Gói")).toHaveValue("pro");
+    // Client navigation back to the unfiltered list must not leave the old choice in the select.
+    await page.getByRole("navigation", { name: "Quản trị" }).getByRole("link", { name: "Site", exact: true }).click();
+    await expect(page).toHaveURL(/\/site$/);
+    await expect(page.getByRole("search").getByLabel("Gói")).toHaveValue("");
     await page.goto("/site?page=abc&q=" + encodeURIComponent("%_" + id));
     await expect(page.getByRole("article")).toHaveCount(0);
 
