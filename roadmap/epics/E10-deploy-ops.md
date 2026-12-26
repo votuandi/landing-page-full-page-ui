@@ -60,7 +60,9 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
   - [x] Redis chết → site vẫn phục vụ (fallback render, cảnh báo), không 500.
 - Phụ thuộc: E5-S05 (hợp đồng) · Agent: Claude (review Codex adversarial) · Cỡ: L
 
-### E10-S04 · Môi trường AWS
+### E10-S04 · Môi trường AWS *(Phase tương lai — Scale-out)*
+> **Ưu tiên**: cuối backlog (Giai đoạn 3 — tương lai). Tạm hoãn cho tới khi toàn bộ tính năng chạy ổn định trên local và đã vận hành trên VPS, cần mở rộng quy mô lớn.
+
 **Là** chủ dự án, **tôi muốn** chạy được trên AWS khi khách lớn yêu cầu, **để** mở rộng và đáp ứng hợp đồng doanh nghiệp.
 - **Chi tiết**: IaC (AWS CDK TypeScript, cùng ngôn ngữ với repo) trong `infra/aws`: VPC, ECS Fargate (`web` autoscale 2–10,
   `admin`, `console`, `worker`), ALB, RDS Postgres (Multi-AZ tùy chọn), ElastiCache Redis, S3 (media) + CloudFront, Secrets Manager,
@@ -70,7 +72,7 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
   - [ ] `cdk deploy` dựng môi trường staging từ đầu.
   - [ ] Cùng image Docker với VPS; khác nhau chỉ ở biến môi trường.
   - [ ] Ước tính chi phí hàng tháng ghi trong `infra/aws/README.md`.
-- Phụ thuộc: S01, S03, S09, E8-S01, E9-S03 · Agent: Codex · Cỡ: L
+- Phụ thuộc: S01, S03, S06, S07, S08, S09, E8-S01, E9-S03 · Agent: Codex · Cỡ: L
 
 ### E10-S05 · Cấu hình & bí mật ✅ · PR [#70](https://github.com/votuandi/landing-page-full-page-ui/pull/70)
 - **Chi tiết**: `packages/env` kiểm biến môi trường bằng zod lúc khởi động (thiếu → không start, thông báo rõ); bí mật tích hợp
@@ -81,24 +83,26 @@ RPO ≤ 24 h, RTO ≤ 2 h; uptime site ≥ 99,9%/tháng.
   [x] Không bí mật nào nằm trong log — `packages/env` test sentinel + smoke không thấy `DATABASE_URL`/session secret trong log.
 - Agent: Codex · Cỡ: S
 
-### E10-S06 · Sao lưu & khôi phục
+### E10-S06 · Sao lưu & khôi phục *(Giai đoạn 2 — VPS)*
 - **Chi tiết**: `pg_dump` hằng ngày (giữ 7 ngày + 4 tuần + 3 tháng) đẩy lên object storage khác vùng/nhà cung cấp; media local
   đồng bộ `rclone` sang R2/S3 hằng ngày; diễn tập khôi phục mỗi quý có checklist.
   Bản backup gồm DB + media + **khóa mã hóa** (`APP_ENCRYPTION_KEY`, lưu riêng trong kho bí mật) — thiếu khóa thì bí mật tích hợp
   của tenant không giải mã được.
+  Kiểm chứng 2 bước: diễn tập tự động ở local với MinIO/sender giả trước, sau đó nghiệm thu AC1 trên VPS trắng khi bước vào Giai đoạn VPS.
 - **AC**: [ ] Diễn tập khôi phục DB + media + khóa lên VPS mới, site và kênh lead hoạt động trong ≤ 2 h · [ ] Cảnh báo nếu backup thất bại.
 - Phụ thuộc: S02 · Agent: Codex · Cỡ: M
 
-### E10-S07 · Quan sát & cảnh báo
-- **Chi tiết**: log JSON có `tenantId`, `requestId`; OpenTelemetry → Grafana Cloud/Better Stack (gói miễn phí) hoặc CloudWatch;
+### E10-S07 · Quan sát & cảnh báo *(Giai đoạn 2 — VPS)*
+- **Chi tiết**: log JSON có `tenantId`, `requestId`; OpenTelemetry → Grafana Cloud/Better Stack (gói miễn phí);
   uptime check cho từng tên miền `active`; cảnh báo Telegram cho đội vận hành (5xx > 1%, p95 > 1 s, disk > 80%, cert lỗi).
-  Sentry (hoặc GlitchTip tự host) cho lỗi frontend/backend.
+  Sentry (hoặc GlitchTip tự host) cho lỗi frontend/backend. Tích hợp CloudWatch dời sang phase AWS (E10-S04).
+  Phần log JSON, metric và gửi cảnh báo kiểm được ở local với mock receiver; dashboard & cảnh báo thật nghiệm thu ở Giai đoạn VPS.
 - **AC**: [ ] Dashboard theo tenant: request, lỗi, p95 · [ ] Gây lỗi giả → cảnh báo trong ≤ 5 phút.
 - Phụ thuộc: S02 · Agent: Codex · Cỡ: M
 
-### E10-S08 · CD theo môi trường
-- **Chi tiết**: `main` → staging tự động; tag `v*` → production cần duyệt tay; migration DB chạy trước khi đổi image và phải
-  tương thích ngược (expand/contract).
+### E10-S08 · CD theo môi trường *(Giai đoạn 2 — VPS)*
+- **Chi tiết**: triển khai cho hạ tầng VPS (`infra/vps/deploy.sh`): `main` → staging tự động; tag `v*` → production cần duyệt tay;
+  migration DB chạy trước khi đổi image và phải tương thích ngược (expand/contract). Phần CD cho AWS dời sang phase AWS (E10-S04).
 - **AC**: [ ] Rollback về image trước bằng một lệnh ≤ 5 phút; image cũ chạy được trên schema mới (expand/contract) ·
   [ ] Test rolling deploy: bản cũ và mới chạy song song 5 phút không lỗi · [ ] Migration lỗi giữa chừng → dừng deploy, image cũ tiếp tục phục vụ.
 - Phụ thuộc: S02 · Agent: Codex · Cỡ: S

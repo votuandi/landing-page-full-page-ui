@@ -272,3 +272,47 @@ test("verify: chặn ngay khi audit lỗi, mốc regression không kéo e2e vào
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("backlogPhases: story.mjs next và list --todo ưu tiên local → vps → aws", () => {
+  const root = mkdtempSync(join(tmpdir(), "solar-backlog-"));
+  try {
+    copyScripts(root);
+    const scripts = join(root, "scripts", "agents"), epics = join(root, "roadmap", "epics");
+    mkdirSync(epics, { recursive: true });
+    const routing = JSON.parse(readFileSync(join(source, "routing.json"), "utf8"));
+    routing.backlogPhases = {
+      local: ["E15-S03"],
+      vps: ["E10-S06"],
+      aws: ["E10-S04"],
+    };
+    writeFileSync(join(scripts, "routing.json"), JSON.stringify(routing));
+    writeFileSync(join(epics, "E10-fixture.md"), [
+      "### E10-S04 · Môi trường AWS",
+      "- [ ] AC",
+      "- Agent: Codex · Cỡ: L",
+      "",
+      "### E10-S06 · Sao lưu VPS",
+      "- [ ] AC",
+      "- Agent: Codex · Cỡ: M",
+    ].join("\n"));
+    writeFileSync(join(epics, "E15-fixture.md"), [
+      "### E15-S03 · Quản lý site",
+      "- [ ] AC",
+      "- Agent: Codex · Cỡ: M",
+    ].join("\n"));
+    const env = { ...process.env };
+    delete env.ROUTING_FILE;
+    const nextRes = spawnSync(process.execPath, [join(scripts, "story.mjs"), "next"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(nextRes.status, 0, nextRes.stderr);
+    const next = JSON.parse(nextRes.stdout);
+    assert.equal(next.id, "E15-S03");
+    assert.equal(next.phase, "local");
+
+    const listRes = spawnSync(process.execPath, [join(scripts, "story.mjs"), "list", "--todo"], { cwd: root, env, encoding: "utf8" });
+    assert.equal(listRes.status, 0, listRes.stderr);
+    const ids = listRes.stdout.trim().split("\n").map((line) => line.split(/\s+/)[0]);
+    assert.deepEqual(ids, ["E15-S03", "E10-S06", "E10-S04"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

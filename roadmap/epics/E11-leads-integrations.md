@@ -62,9 +62,9 @@ gói Nâng cao trở lên dùng email theo tên miền qua link đối tác sau 
   và báo từng bản ghi đúng/sai; cảnh báo xung đột (hai SPF). Không chạy mail server trên hạ tầng nền tảng.
 - **Target**: khách tự cấu hình xong DNS email ≤ 15 phút.
 - **AC**:
-  - [ ] Kiểm tra DNS phát hiện thiếu DKIM / SPF trùng.
+  - [ ] Kiểm tra DNS phát hiện thiếu DKIM / SPF trùng (kiểm tự động trên local qua mock DNS resolver).
   - [ ] Super admin xem danh sách tenant đã bấm link đối tác và trạng thái (để đối soát hoa hồng).
-- Phụ thuộc: E9-S01 · Agent: Claude · Cỡ: M
+- Phụ thuộc: E9-S01, E15-S06 · Agent: Claude · Cỡ: M
 
 ### E11-S05 · Email gửi đi từ nền tảng ✅ · PR [#73](https://github.com/votuandi/landing-page-full-page-ui/pull/73)
 - **Chi tiết**: email hệ thống (mời thành viên, magic link, thông báo lead, cảnh báo tên miền) gửi qua Resend hoặc Amazon SES từ

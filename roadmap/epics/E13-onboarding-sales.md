@@ -59,7 +59,9 @@ không sai chính sách gói.
 ### E13-S05 · Hướng dẫn trong CMS (onboarding)
 - **Chi tiết**: checklist bước đầu (logo → thông tin liên hệ → thay dữ liệu mẫu → thêm 3 dự án → kênh nhận lead → tên miền →
   email tên miền) với tiến độ %; tooltip ngắn; video hướng dẫn 1–2 phút mỗi bước.
-- **AC**: [ ] Tenant mới thấy checklist; hoàn thành ẩn đi · [ ] Thử nghiệm với 3 khách thật, ghi lại điểm vướng.
+- **AC**: [ ] Tenant mới thấy checklist, hoàn thành từng bước cập nhật tiến độ % và ẩn đi khi xong (kiểm bằng e2e trên local) ·
+  [ ] Nút ẩn/mở lại checklist hoạt động, trạng thái lưu theo tenant.
+- Ghi chú vận hành (sau khi lên VPS): thử nghiệm thực địa với 3 khách thật và ghi lại điểm vướng để cải tiến.
 - Phụ thuộc: E7 · Agent: Claude · Cỡ: S
 
 ### E13-S06 · Wizard: chọn cấu trúc trang & section theo gói

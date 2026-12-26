@@ -39,7 +39,7 @@
   HTML trang công khai trong cache không chứa tên/email của người đã đăng nhập lúc render.
 - **Target**: 100% endpoint admin có trong ma trận kiểm.
 - **AC**: [ ] Test sinh danh sách endpoint tự động (cả `apps/admin` và `apps/console`) và fail khi có endpoint mới chưa vào ma trận.
-- Phụ thuộc: E5-S09, E7, E15 · Agent: Codex (review Claude adversarial) · Cỡ: M
+- Phụ thuộc: E5-S09, E7, E15, E16 · Agent: Codex (review Claude adversarial) · Cỡ: M
 
 ### E14-S04 · Bảo mật ứng dụng ✅ [PR #89](https://github.com/votuandi/landing-page-full-page-ui/pull/89)
 - **Chi tiết**: CSP theo D13 — `apps/web` CSP tĩnh + `'unsafe-inline'` cho Flight script (không nonce để giữ ISR), `apps/admin` và `apps/console` nonce;
@@ -52,11 +52,11 @@
   [x] Trang công khai vẫn là static/ISR sau khi bật CSP (kiểm output `next build`) — bảng route `next build` của web giống hệt base (`/` ○, `/sites/…` ◐), 25/11/2026.
 - Agent: Claude · Cỡ: M
 
-### E14-S05 · Ngân sách hiệu năng
+### E14-S05 · Ngân sách hiệu năng *(Giai đoạn 2 — VPS)*
 - **Chi tiết**: ngân sách JS trang chủ ≤ 120 KB gzip (section dưới màn hình đầu lazy, variant code-split); ảnh qua E8-S03;
-  font ≤ 2 họ; kiểm bằng Lighthouse CI trên 15 preset; k6 tải 200 RPS trang đã cache trên VPS chuẩn.
-- **AC**: [ ] CI fail khi vượt ngân sách · [ ] p95 TTFB ≤ 300 ms ở 200 RPS (trang cache).
-- Phụ thuộc: E4, E5, E10-S09 · Agent: Codex · Cỡ: M
+  font ≤ 2 họ; kiểm bằng Lighthouse CI trên 15 preset (chạy được trên local/CI); k6 tải 200 RPS trang đã cache trên VPS chuẩn (Giai đoạn VPS).
+- **AC**: [ ] CI fail khi vượt ngân sách · [ ] p95 TTFB ≤ 300 ms ở 200 RPS (trang cache trên VPS).
+- Phụ thuộc: E4, E5, E10-S02, E10-S09 · Agent: Codex · Cỡ: M
 
 ### E14-S06 · Truy cập (a11y) ✅ [PR #90](https://github.com/votuandi/landing-page-full-page-ui/pull/90)
 - **Chi tiết**: axe-core trong e2e và ma trận section; bàn phím cho carousel, dialog, mega menu, builder; `prefers-reduced-motion`;

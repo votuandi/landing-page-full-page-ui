@@ -168,9 +168,25 @@ Email tên miền: Cơ bản hướng dẫn tự cài; Nâng cao cài hộ (phí
 | **P4 — Tên miền & bán hàng** | E9, E13, E15-S05, E15-S06, E15-S08 | Khách trỏ tên miền riêng, SSL tự động; tạo site mới từ preset ≤ 30 phút | 2 tuần |
 | **P4b — Khách hàng cuối** | E16 | Khách của khách đăng ký/đăng nhập trên site, giỏ gắn tài khoản, đặt lịch dịch vụ; site admin quản lý client & lịch hẹn | 2 tuần (song song P5) |
 | **P5 — Phủ template** | E4 (đợt 2–3: t05–t11, Classic) | Đủ 15 preset | 3 tuần (song song P3–P4) |
-| **P6 — Cao cấp & AWS** | E12, E10 (AWS), E14 | Builder kéo-thả; bản deploy AWS; kiểm thử tải/bảo mật | 4 tuần |
+| **P6 — Cao cấp & chất lượng** | E12, E14 | Builder kéo-thả; kiểm thử cô lập/bảo mật/hiệu năng | 4 tuần |
+| **P7 — Vận hành VPS** | E10 (S06–S08), E14-S05 | Sao lưu/khôi phục, quan sát/cảnh báo, CD và kiểm thử tải 200 RPS trên VPS thật | 1–2 tuần |
+| **P8 — Tương lai: AWS Scale-out** | E10-S04 | Chỉ triển khai khi sản phẩm đã vận hành ổn định trên VPS và cần scale lớn | Khi cần |
 
 Đường găng: E1 → E2 → E3 → E5 (S10) → E15-S01 → E7. E4 (port template) chạy song song bằng Codex sau khi E3-S01…S03 xong.
+
+### Thứ tự ưu tiên phần backlog còn lại (cập nhật 26/12/2026)
+
+Chiến lược triển khai: **Local-first → VPS → AWS (tương lai)**.
+
+1. **Giai đoạn 1 — Hoàn thiện & kiểm chứng toàn bộ tính năng trên Local** (ưu tiên cao nhất; mọi AC kiểm được trên local với Postgres/Redis/mock/Playwright):
+   - **Console nền tảng (`E15`)**: `E15-S03` → `E15-S04`, `E15-S05`, `E15-S06`, `E15-S08` → `E15-S07`.
+   - **Email tên miền (`E11-S04`)** *(sau `E15-S06`)* và **Tài khoản client & đặt lịch (`E16`)**: `E16-S01` → `E16-S02`, `E16-S03` → `E16-S04`.
+   - **Khởi tạo site & bán hàng (`E13`)**: `E13-S01` → `E13-S06`, `E13-S03`, `E13-S04`, `E13-S02`, `E13-S05`.
+   - **Chốt chất lượng local & dọn branch**: `E14-S03` (test cô lập tenant toàn diện gồm cả E15 & E16), `E4-S11` (lưu trữ branch template).
+2. **Giai đoạn 2 — Triển khai & kiểm thử trên VPS thật** (sau khi toàn bộ Giai đoạn 1 chạy tốt trên local):
+   - `E10-S06` (sao lưu & khôi phục trên VPS), `E10-S07` (quan sát & cảnh báo), `E10-S08` (CD theo môi trường VPS), `E14-S05` (ngân sách hiệu năng + k6 200 RPS trên VPS).
+3. **Giai đoạn 3 — Phase tương lai: AWS Scale-out** (cuối backlog, tạm hoãn):
+   - `E10-S04` (Môi trường AWS) — chỉ mở lại khi hệ thống đã đi vào hoạt động ổn định trên VPS và có nhu cầu scale lớn.
 
 ## 6. Danh sách epic
 
