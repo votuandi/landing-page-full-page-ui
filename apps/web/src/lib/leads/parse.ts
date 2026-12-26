@@ -1,4 +1,4 @@
-import { isVnMobile, normalizeVnPhone } from "@solar/core";
+import { formatNumber, isVnMobile, normalizeVnPhone } from "@solar/core";
 import type { Lead } from "@solar/leads";
 
 export const str = (value: unknown, max = 300) => (typeof value === "string" ? value.trim().slice(0, max) : "");
@@ -10,6 +10,13 @@ function cleanEstimate(value: unknown): Lead["estimate"] {
     .slice(0, 30)
     .map(([k, v]) => [k.slice(0, 60), typeof v === "string" ? v.slice(0, 200) : v]);
   return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+// Accept integer VND or the calculator's Vietnamese thousands separators.
+function validBill(value: string | number | boolean) {
+  const amount = typeof value === "string" ? Number(value.replaceAll(".", "")) : value;
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) return false;
+  return value === amount || value === String(amount) || value === formatNumber(amount);
 }
 
 function cleanItems(value: unknown): Lead["items"] {
@@ -29,6 +36,11 @@ export function parseLead(body: Record<string, unknown>, now = new Date()): { le
   if (!name) return { error: "Vui lòng nhập họ tên" };
   if (!isVnMobile(phone)) return { error: "Số điện thoại di động không hợp lệ" };
   if (![true, "on", "true", "1", 1].includes(body.consent as string | boolean | number)) return { error: "Vui lòng đồng ý cho phép xử lý thông tin để tư vấn và báo giá" };
+  const estimate = cleanEstimate(body.estimate);
+  const bill = estimate?.["Hóa đơn/tháng (đ)"];
+  if (bill !== undefined && !validBill(bill)) {
+    return { error: "Tiền điện mỗi tháng phải là số nguyên lớn hơn 0" };
+  }
   return { lead: {
     name, phone,
     zalo: str(body.zalo, 30) || undefined,
@@ -39,7 +51,7 @@ export function parseLead(body: Record<string, unknown>, now = new Date()): { le
     segment: str(body.segment, 60) || undefined,
     province: str(body.province, 60) || undefined,
     businessType: str(body.businessType, 80) || undefined,
-    estimate: cleanEstimate(body.estimate),
+    estimate,
     items: cleanItems(body.items),
     page: str(body.page, 200) || undefined,
     submittedAt: now.toISOString(),
