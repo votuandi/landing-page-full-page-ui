@@ -57,7 +57,7 @@ quyền vận hành khỏi tài khoản của khách.
 - **Kiểm chứng** trên `6479db5` trước khi merge thành `73e9cbf`. [Workspace 50271231522](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50271231522) và [Images 50271231433](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/50271231433) đều qua. Test PostgreSQL xác nhận phiên bị thu hồi không thể ghi lại khóa TOTP hoặc thay đổi tài khoản. Playwright local qua 3/3 test console và 6/6 test journey.
 - Phụ thuộc: S01 · Agent: Codex · Cỡ: M
 
-### E15-S03 · Quản lý customer & site
+### E15-S03 · Quản lý customer & site ✅ · PR [#105](https://github.com/votuandi/landing-page-full-page-ui/pull/105) · CI [Workspace](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/51906727352)
 **Là** super admin, **tôi muốn** xem và quản lý mọi customer (công ty khách), site của nền tảng, **để** vận hành và chăm sóc khách.
 - **Chi tiết** (thay E7-S09 cũ, trừ phần ghost):
   - Customer: CRUD, gắn nhiều site, ghi chú, liên hệ.
