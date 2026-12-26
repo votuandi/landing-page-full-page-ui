@@ -54,7 +54,7 @@ export function createRedisCache(url: string) {
   });
   const store: SharedStore = {
     async get(key) {
-      if (!subscribed) await startup;
+      await startup;
       if (!subscribed) throw new Error("Tenant cache subscriber unavailable");
       return command.get(key);
     },

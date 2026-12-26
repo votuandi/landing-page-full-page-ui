@@ -18,10 +18,10 @@ test("calculator bus: query rỗng không tạo dấu hỏi, vẫn nhận slug U
 });
 
 test("calculator bus: tiền âm, bằng 0 hoặc không hữu hạn không được điền vào calculator", () => {
-  for (const bill of ["-1", "0", "NaN", "Infinity", "text", ""]) {
+  for (const bill of ["-1", "0", "0.1", "9007199254740992", "NaN", "Infinity", "text", ""]) {
     assert.equal(prefillFromSearch(`hoa-don=${bill}`).bill, undefined);
   }
-  for (const bill of [-1, 0, NaN, Infinity]) {
+  for (const bill of [-1, 0, 0.1, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity]) {
     assert.equal(prefillToSearch({ bill }), "");
   }
 });

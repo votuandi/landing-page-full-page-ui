@@ -136,6 +136,11 @@ for (const variant of ["t15", "t12"]) {
     if (variant === "t12") await next.click();
     const result = calc.locator("[data-calculator-result]");
     const submit = calc.getByRole("button", { name: /Nhận báo giá/ });
+    let posts = 0;
+    await page.route("**/api/lead", async (route) => {
+      posts++;
+      await route.abort();
+    });
     for (const invalid of ["", "0", "-100"]) {
       await bill.fill(invalid);
       await bill.press("Tab");
@@ -145,8 +150,16 @@ for (const variant of ["t15", "t12"]) {
       await expect(submit).toBeHidden();
       if (variant === "t12") await expect(next).toBeDisabled();
     }
-    await bill.fill("1");
-    await expect(bill).toHaveAccessibleDescription(/ngoài khoảng kéo/);
+    expect(posts).toBe(0);
+    const slider = calc.locator('input[type="range"][aria-label="Kéo để chọn tiền điện mỗi tháng"]');
+    for (const amount of [1, 499999, 500000, 500001, 19999999, 20000000, 20000001]) {
+      await bill.fill(String(amount));
+      await expect(bill).toHaveValue(amount.toLocaleString("vi-VN"));
+      if (amount < 500000 || amount > 20000000) {
+        await expect(bill).toHaveAccessibleDescription(/ngoài khoảng kéo/);
+        await expect(slider).toBeHidden();
+      } else await expect(slider).toBeVisible();
+    }
     await expect(result).toBeVisible();
     await bill.fill("50.000.000");
     await expect(bill).toHaveValue("50.000.000");

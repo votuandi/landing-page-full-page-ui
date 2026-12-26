@@ -23,3 +23,13 @@ Playwright MCP trên Edge Windows xác nhận [t12 mobile](retest/fixed-t12.png)
 ## Skill đã dùng
 
 Định vị bằng codegraph. Dùng ponytail, test-driven-development, debugging-and-error-recovery, webapp-testing và verification-before-completion.
+
+## Kiểm tra bổ sung sau review PR #103
+
+Hai test trong core đã tái hiện việc nhận số lẻ qua URL và đính kèm dự toán 0 đồng từ bộ nhớ cũ. Test API cũng tái hiện việc bỏ qua giá trị null. Đã dùng chung điều kiện kiểm tra hóa đơn khi đọc bộ nhớ và xử lý yêu cầu lead, loại số lẻ hoặc vượt ngưỡng số nguyên an toàn khi điền sẵn. Lượt đọc Redis đầu tiên chờ cả đăng ký kênh lẫn kết nối lệnh dù bên nào sẵn sàng trước.
+
+[Log kiểm tra lại](retest/review.txt) gồm 441 test qua trên core, sections, web và visual. Core đạt 99,66% dòng. Với bản build production local, 20 yêu cầu báo giá tuần tự chia đều trên hai tenant thử nghiệm t12 và t15 trả 20 ID khác nhau. Trung vị 14 ms, P95 30 ms. Hóa đơn 0 trả 400. Khi dừng Redis dùng riêng cho phép thử, API vẫn lưu lead và trả 200 sau 1.251 ms. Bật lại Redis, API trả 200 sau 35 ms và Redis ghi nhận bộ đếm mới. Đây là phép thử trên máy local, chưa đo tải đồng thời.
+
+Lab khi tắt trả 404. Khi bật, t03 đổi theme sang t15 và hai trang con hợp lệ đều trả 200. ID hoặc trang con không có trong preset trả 404.
+
+Dùng thêm receiving-code-review để kiểm chứng từng phát hiện.

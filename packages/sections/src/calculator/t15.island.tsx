@@ -100,7 +100,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
       shared.setSegment(s, source ?? "calculator-prefill");
       if (wizard && data.steps.includes("bill")) setStepIndex(data.steps.indexOf("bill"));
     }
-    if (b) setBill(b);
+    if (b !== undefined && Number.isSafeInteger(b) && b > 0) setBill(b);
     setTopic(t || "");
     setLeadSource(source === "story-cta" ? "story-cta" : data.leadSource);
     setTouched(true);
@@ -128,7 +128,7 @@ export default function CalculatorIsland({ data, locale, sectionId, layout = "in
   const roofValid = roof >= minRoofArea;
   const range = data.inputs[segment].bill;
   const bill = typeof billInput === "number" ? billInput : 0;
-  const billValid = bill > 0;
+  const billValid = Number.isSafeInteger(bill) && bill > 0;
   const inSlider = bill >= range.min && bill <= range.max;
   const result = useMemo(
     () => calculateSolar({ segment, monthlyBill: bill, roofArea: Math.max(roof, minRoofArea), province, daytimeRatio: ratio }, params),
