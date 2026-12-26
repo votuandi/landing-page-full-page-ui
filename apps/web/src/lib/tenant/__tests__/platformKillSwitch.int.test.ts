@@ -14,7 +14,7 @@ import { createRevalidateHandler, memoryNonces } from "../revalidate";
 import { createSiteData, siteCanUse } from "../siteData";
 
 const skip = !(process.env.DATABASE_URL && process.env.PLATFORM_DATABASE_URL) && "requires migrated DB";
-const shorts = /data-section-type="shorts"/, calculator = /data-section-type="calculator"/;
+const shorts = /data-section-type="shorts"/, calculator = /data-section-type="calculator"/, tiktok = /data-section-type="tiktok"/;
 
 test("E15-S06 AC1: kill switch và số ngày dùng thử có hiệu lực trên mọi site qua Outbox, không chờ TTL", { skip }, async t => {
   const db = createDb({ pool: 2 }), ops = createPlatformDb({ pool: 2 }), { settings, outbox } = forPlatform(ops);
@@ -45,19 +45,19 @@ test("E15-S06 AC1: kill switch và số ngày dùng thử có hiệu lực trên
   const post = createRevalidateHandler({ secret, invalidate: cache.invalidate, revalidateTag: tag => { tags.push(tag); }, limit: createRateLimiter(), claimNonce: memoryNonces() });
   const handle = createInvalidate({ secret, urls: () => "http://web/api/revalidate", now: () => Date.now(), fetch: (url, init) => post(new Request(url, init)) });
 
-  async function fixture(tenant: { planId: string; status: "active" | "trial"; createdAt?: Date }) {
+  async function fixture(tenant: { planId: string; status: "active" | "trial"; createdAt?: Date; featureOverrides?: Prisma.InputJsonValue }) {
     const tenantId = randomUUID();
     ids.push(tenantId);
     await ops.tenant.create({ data: { id: tenantId, slug: tenantId, name, ...tenant } });
     const repo = forTenant(db, tenantId), { id: siteId } = await repo.site.create({ name, themeId: "t15" });
     await repo.domain.create({ siteId, hostname: tenantId + ".localhost", status: "active", isPrimary: true, verificationToken: randomUUID() });
-    const sections = (["shorts", "calculator"] as const).map(type => ({ type, id: randomUUID(), variant: "t15", enabled: true }));
+    const sections = (["shorts", "calculator", "tiktok"] as const).map(type => ({ type, id: randomUUID(), variant: "t15", enabled: true }));
     const page = await repo.page.create({ siteId, slug: "", publishedAt: new Date(), sections });
     const video = { id: "video", title: name, segment: "shop", location: name, kwp: 10, kind: "done",
       poster: { id: "/poster.webp", alt: { vi: name } }, source: { provider: "file", idOrSrc: "/video.mp4" } };
     for (const { type, id } of sections) {
       await repo.sectionContent.create({ siteId, pageId: page.id, sectionId: id, type,
-        data: type === "shorts" ? { ...sectionRegistry.types.shorts.defaults, items: [video] } : sectionRegistry.types.calculator.defaults });
+        data: type === "shorts" ? { ...sectionRegistry.types.shorts.defaults, items: [video] } : sectionRegistry.types[type].defaults });
     }
     return { tenantId, siteId, async render() {
       const site = await data.loadTenantSite(tenantId, siteId), home = await data.loadPublishedPage(tenantId, siteId, "");
@@ -65,7 +65,8 @@ test("E15-S06 AC1: kill switch và số ngày dùng thử có hiệu lực trên
       return renderToStaticMarkup(await PageRenderer({ page: home.config, site: site.context, canUse: siteCanUse(site) }));
     } };
   }
-  const paid = await fixture({ planId: "premium", status: "active" }), other = await fixture({ planId: "pro", status: "active" });
+  const paid = await fixture({ planId: "premium", status: "active" });
+  const other = await fixture({ planId: "pro", status: "active", featureOverrides: { tiktok: { on: true, reason: "Hợp đồng riêng" } } });
   const trial = await fixture({ planId: "basic", status: "trial", createdAt: new Date(Date.now() - 20 * 86_400_000) });
 
   /** Saves through the console repository, then lets the worker deliver only the job this save queued. */
@@ -92,16 +93,18 @@ test("E15-S06 AC1: kill switch và số ngày dùng thử có hiệu lực trên
   const send = () => lead(new Request("http://test.localhost/api/lead", { method: "POST", headers: { "x-tenant-id": paid.tenantId, "x-site-id": paid.siteId },
     body: JSON.stringify({ name, phone: "0901234567", source: "calculator", consent: true, elapsedMs: MIN_FILL_MS }) }));
 
-  for (const site of [paid, other]) assert.match(await site.render(), calculator);
-  const start = Date.now(), deliver = await save("features.disabled", ["calculator"], false);
-  assert.match(await paid.render(), calculator, "cache trước khi xử lý Outbox");
+  const both = async (check: (html: string) => void) => { for (const site of [paid, other]) check(await site.render()); };
+  await both(html => { assert.match(html, tiktok); assert.match(html, calculator); });
+  const start = Date.now(), deliver = await save("features.disabled", ["calculator", "tiktok"], false);
+  assert.match(await paid.render(), tiktok, "cache trước khi xử lý Outbox");
   await deliver();
-  for (const site of [paid, other]) assert.doesNotMatch(await site.render(), calculator);
+  // Neither the plan nor the tenant override beats the kill switch.
+  await both(html => { assert.doesNotMatch(html, tiktok); assert.doesNotMatch(html, calculator); });
   assert.match(await paid.render(), shorts, "tính năng khác không đổi");
   assert.equal((await send()).status, 403);
   assert.ok(Date.now() - start <= 60_000);
   await save("features.disabled", []);
-  for (const site of [paid, other]) assert.match(await site.render(), calculator);
+  await both(html => { assert.match(html, tiktok); assert.match(html, calculator); });
 
   assert.doesNotMatch(await trial.render(), shorts, "hết 14 ngày mặc định");
   await save("site.defaults", { trialDays: 30, planId: "basic" });
