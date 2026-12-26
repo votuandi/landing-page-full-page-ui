@@ -114,6 +114,12 @@
       "pr": 107,
       "mergedAt": "2026-12-26",
       "regression": false
+    },
+    {
+      "id": "E15-S05",
+      "pr": 108,
+      "mergedAt": "2026-12-26",
+      "regression": false
     }
   ]
 }
