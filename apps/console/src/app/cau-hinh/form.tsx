@@ -5,7 +5,7 @@ import { SETTINGS, type PlatformSettings, type SettingKey } from "@solar/platfor
 import { featureLabels, FEATURES, PLAN_IDS, plans, type Feature } from "@solar/plans";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { saveSetting } from "./actions";
-import { settingCopy } from "./copy";
+import { fieldName, settingCopy } from "./copy";
 
 type SaveResult = Awaited<ReturnType<typeof saveSetting>>;
 const groups = PLAN_IDS.map(id => ({ name: plans[id].name,
@@ -55,6 +55,10 @@ function confirmation(key: SettingKey, saved: unknown, next: unknown) {
   if (key === "cms.maintenance" && (next as PlatformSettings["cms.maintenance"]).enabled && !(saved as PlatformSettings["cms.maintenance"]).enabled) {
     return "Bật bảo trì? Người dùng CMS của mọi site sẽ không lưu được thay đổi cho tới khi bạn tắt.";
   }
+  if (key === "site.defaults") {
+    const from = (saved as PlatformSettings["site.defaults"]).trialDays, to = (next as PlatformSettings["site.defaults"]).trialDays;
+    if (to < from) return `Giảm số ngày dùng thử từ ${from} xuống ${to}? Site đã dùng thử quá ${to} ngày sẽ mất tính năng dùng thử ngay.`;
+  }
 }
 
 const subscribe = () => () => {};
@@ -63,7 +67,7 @@ export function SettingForm<K extends SettingKey>({ settingKey, initial, initial
   const [value, setValue] = useState<unknown>(initial);
   const [saved, setSaved] = useState<{ value: unknown; version: string | null }>({ value: initial, version: initialVersion });
   const [result, setResult] = useState<SaveResult | null>(null), [pending, setPending] = useState(false);
-  const busy = useRef(false);
+  const busy = useRef(false), edited = useRef(false);
   // Until React is ready an edit would be lost, so the fields stay disabled.
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
 
@@ -71,11 +75,12 @@ export function SettingForm<K extends SettingKey>({ settingKey, initial, initial
     if (busy.current) return;
     const question = confirmation(settingKey, saved.value, data);
     if (question && !window.confirm(question)) return;
-    busy.current = true; setPending(true); setResult(null);
+    busy.current = true; edited.current = false; setPending(true); setResult(null);
     try {
       const next = await saveSetting(settingKey, saved.version, data);
       if (next.ok) setSaved({ value: data, version: next.version });
-      setResult(next);
+      // Do not claim "saved" when the form has changed again meanwhile.
+      setResult(next.ok && edited.current ? null : next);
     } catch { setResult({ ok: false, error: "Chưa lưu được do lỗi kết nối hoặc hệ thống. Hãy thử lại." }); }
     finally { busy.current = false; setPending(false); }
   }
@@ -83,12 +88,12 @@ export function SettingForm<K extends SettingKey>({ settingKey, initial, initial
   return <div aria-busy={pending}>
     <fieldset disabled={!ready} className="min-w-0">
       <SchemaForm schema={SETTINGS[settingKey].schema} value={value as never} labels={settingCopy[settingKey].labels} widgets={widgets[settingKey]}
-        onChange={next => { setValue(next); setResult(null); }} onSubmit={submit} submitLabel="Lưu" />
+        onChange={next => { edited.current = true; setValue(next); setResult(null); }} onSubmit={submit} submitLabel="Lưu" />
     </fieldset>
     <p role="status" className={pending || result?.ok ? "done mb-0 mt-4" : undefined}>{pending ? "Đang lưu…" : result?.ok ? "Đã lưu cấu hình." : ""}</p>
     {result && !result.ok && <div role="alert" className="notice mb-0 mt-4">
       <p>{result.error}</p>
-      {result.errors ? <ul className="mt-2 list-disc pl-5">{Object.entries(result.errors).map(([path, message]) => <li key={path}>{message}</li>)}</ul>
+      {result.errors ? <ul className="mt-2 list-disc pl-5">{Object.entries(result.errors).map(([path, message]) => <li key={path}>{[fieldName(settingKey, path), message].filter(Boolean).join(": ")}</li>)}</ul>
         : <a className="quiet" href="/cau-hinh">Tải lại trang</a>}
     </div>}
   </div>;

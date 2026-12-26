@@ -130,8 +130,12 @@ test("E15-S06 Postgres: kênh cảnh báo thay super admin khi có email vận h
   await ops.tenant.create({ data: { id: tenantId, slug: tenantId, name: "[DỮ LIỆU MẪU] Cảnh báo", planId: "basic", status: "active" } });
   try {
     assert.ok((await domainMonitor.admins(tenantId)).some(admin => admin.id === actorId));
-    await save("ops.alerts", { emails: ["ops@example.test", "truc@example.test"] }, null);
+    const long = `${"a".repeat(60)}@${"b".repeat(60)}.${"c".repeat(60)}.example.test`;
+    await save("ops.alerts", { emails: ["ops@example.test", long] }, null);
     const tenant = { name: "[DỮ LIỆU MẪU] Cảnh báo" };
-    assert.deepEqual(await domainMonitor.admins(tenantId), ["ops@example.test", "truc@example.test"].map(email => ({ id: email, email, tenant })));
+    const admins = await domainMonitor.admins(tenantId);
+    assert.deepEqual(admins.map(({ email, tenant }) => ({ email, tenant })), ["ops@example.test", long].map(email => ({ email, tenant })));
+    assert.equal(new Set(admins.map(admin => admin.id)).size, 2);
+    assert.ok(admins.every(admin => admin.id.length <= 64), "id nằm trong khóa idempotency tối đa 256 ký tự");
   } finally { await ops.tenant.delete({ where: { id: tenantId } }); }
 });

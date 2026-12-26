@@ -2,7 +2,8 @@ import type { SettingKey } from "@solar/platform";
 
 const offer = { monthlyPrice: "Giá tham khảo (đ/người/tháng)", affiliateUrl: "Link đối tác" };
 
-export const settingCopy: Record<SettingKey, { title: string; help: string; labels?: Record<string, string> }> = {
+type Copy = { title: string; help: string; labels?: Record<string, string> };
+export const settingCopy: Record<SettingKey, Copy> = {
   "features.disabled": {
     title: "Tắt khẩn cấp tính năng",
     help: "Gạt công tắc để tắt tính năng trên mọi site, kể cả site đang trả phí hoặc được bật riêng. Dùng khi tính năng gặp lỗi. Dữ liệu của site được giữ nguyên.",
@@ -14,12 +15,12 @@ export const settingCopy: Record<SettingKey, { title: string; help: string; labe
   },
   "site.defaults": {
     title: "Mặc định khi tạo site",
-    help: "Số ngày dùng thử áp dụng cho mọi site đang dùng thử, tính từ ngày tạo. Giảm số ngày có thể làm một số site hết hạn dùng thử ngay.",
+    help: "Số ngày dùng thử áp dụng cho mọi site đang dùng thử, tính từ ngày tạo. Giảm số ngày có thể làm một số site hết hạn dùng thử ngay. Gói mặc định chưa có hiệu lực cho tới khi có màn hình tạo site.",
     labels: { trialDays: "Số ngày dùng thử", planId: "Gói mặc định" },
   },
   "email.offers": {
     title: "Email theo tên miền",
-    help: "Giá tham khảo và link đăng ký qua đối tác để giới thiệu cho khách cần email theo tên miền riêng.",
+    help: "Giá tham khảo và link đăng ký qua đối tác để giới thiệu cho khách cần email theo tên miền riêng. Các giá trị này được lưu trước, CMS chưa hiển thị cho khách.",
     labels: {
       zoho: "Zoho Mail", google: "Google Workspace", setupFee: "Phí cài đặt hộ (đ)",
       "*.monthlyPrice": offer.monthlyPrice, "*.affiliateUrl": offer.affiliateUrl,
@@ -31,3 +32,10 @@ export const settingCopy: Record<SettingKey, { title: string; help: string; labe
     labels: { emails: "Email nhận cảnh báo", "emails.*": "Email", telegramChatId: "Telegram chat ID" },
   },
 };
+
+/** Names the field of a server error: "zoho.affiliateUrl" → "Zoho Mail, Link đối tác". */
+export function fieldName(key: SettingKey, path: string) {
+  const { labels = {} } = settingCopy[key], parts = path.split(".");
+  return parts.map((part, i) => labels[parts.slice(0, i + 1).join(".")] ?? labels["*." + part] ?? (/^\d+$/.test(part) ? "mục " + (Number(part) + 1) : undefined))
+    .filter(Boolean).join(", ");
+}

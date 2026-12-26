@@ -1596,6 +1596,7 @@ test("E15-S06 bảo trì: banner, action và route ghi trả 503, vẫn xem và 
       await expect(other.locator("[data-maintenance]")).toContainText(notice);
       await other.getByRole("button", { name: "Đăng xuất", exact: true }).click();
       await expect(other).toHaveURL(/\/dang-nhap$/);
+      await expect(other.locator("[data-maintenance]")).toContainText(notice);
     } finally { await guest.close(); }
   } finally { fixture("maintenance-off"); }
   page.on("dialog", dialog => dialog.accept());

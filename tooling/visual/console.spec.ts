@@ -759,6 +759,9 @@ test("E15-S06 cấu hình nền tảng", async ({ page }) => {
       await save("site.defaults");
       await saved("site.defaults");
       expect(settingState()["site.defaults"]).toEqual({ trialDays: 30, planId: "pro" });
+      await group("site.defaults").getByLabel("Số ngày dùng thử").fill("3");
+      expect(await confirming(false, () => save("site.defaults"))).toContain("từ 30 xuống 3");
+      expect(settingState()["site.defaults"].trialDays).toBe(30);
       await toggle("cms.maintenance", "Bật chế độ bảo trì");
       await save("cms.maintenance");
       await expect.poll(() => settingState()["cms.maintenance"].enabled).toBe(false);

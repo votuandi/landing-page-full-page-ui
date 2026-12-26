@@ -89,22 +89,26 @@ test("E15-S06 AC1: kill switch và số ngày dùng thử có hiệu lực trên
     if (deliver) await deliverJob();
     return deliverJob;
   }
-  const lead = createTenantLeadHandler({ loadSite: data.loadTenantSite, limiter: createRateLimiter(), verifyTurnstile: async () => true, saveLead: async () => assert.fail("không được lưu lead") });
+  const lead = createTenantLeadHandler({ loadSite: async (tenantId, siteId) => {
+    // `calculator` guards /api/lead, but switching it off for real would break files running at the same time.
+    const site = await data.loadTenantSite(tenantId, siteId);
+    return site && { ...site, entitlements: { ...site.entitlements, disabled: ["calculator"] } };
+  }, limiter: createRateLimiter(), verifyTurnstile: async () => true, saveLead: async () => assert.fail("không được lưu lead") });
   const send = () => lead(new Request("http://test.localhost/api/lead", { method: "POST", headers: { "x-tenant-id": paid.tenantId, "x-site-id": paid.siteId },
     body: JSON.stringify({ name, phone: "0901234567", source: "calculator", consent: true, elapsedMs: MIN_FILL_MS }) }));
 
   const both = async (check: (html: string) => void) => { for (const site of [paid, other]) check(await site.render()); };
-  await both(html => { assert.match(html, tiktok); assert.match(html, calculator); });
-  const start = Date.now(), deliver = await save("features.disabled", ["calculator", "tiktok"], false);
+  await both(html => assert.match(html, tiktok));
+  const start = Date.now(), deliver = await save("features.disabled", ["tiktok"], false);
   assert.match(await paid.render(), tiktok, "cache trước khi xử lý Outbox");
   await deliver();
   // Neither the plan nor the tenant override beats the kill switch.
-  await both(html => { assert.doesNotMatch(html, tiktok); assert.doesNotMatch(html, calculator); });
+  await both(html => { assert.doesNotMatch(html, tiktok); assert.match(html, calculator); });
   assert.match(await paid.render(), shorts, "tính năng khác không đổi");
   assert.equal((await send()).status, 403);
   assert.ok(Date.now() - start <= 60_000);
   await save("features.disabled", []);
-  await both(html => { assert.match(html, tiktok); assert.match(html, calculator); });
+  await both(html => assert.match(html, tiktok));
 
   assert.doesNotMatch(await trial.render(), shorts, "hết 14 ngày mặc định");
   await save("site.defaults", { trialDays: 30, planId: "basic" });

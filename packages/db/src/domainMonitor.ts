@@ -67,9 +67,10 @@ export function domainMonitor(db: PlatformDb) {
       return tenantTransaction(db, tenantId, async tx => {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { name: true } });
         await tx.auditLog.create({ data: { tenantId, actorType: "system", action: "domain.admins", entity: "PlatformAdmin" } });
+        // `id` becomes part of the mail idempotency key, which the provider caps at 256 characters.
         const alerts = await tx.platformSetting.findMany({ where: { key: "ops.alerts" } });
         const { emails } = readSettings(alerts)["ops.alerts"];
-        if (emails.length) return emails.map(email => ({ id: email, email, tenant }));
+        if (emails.length) return emails.map(email => ({ id: createHash("sha256").update(email).digest("hex"), email, tenant }));
         const admins = await tx.platformAdmin.findMany({
           where: { status: "active" }, select: { id: true, email: true }, orderBy: { id: "asc" },
         });
