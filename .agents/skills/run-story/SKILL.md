@@ -8,7 +8,7 @@ description: Điều phối trọn roadmap story Solar bằng Codex và subagent
 Đường dẫn tính từ gốc repo. Đây là workflow Codex theo ngoại lệ tại `AGENTS.md` §6;
 playbook `.claude/skills/run-story/SKILL.md` vẫn dành cho Claude.
 Codex chính điều phối, hỏi người dùng, tích hợp, quản lý Git/PR/CI; subagent làm các vai riêng.
-Không gọi Claude hoặc tạo phiên Codex CLI lồng nhau. Không tự merge.
+Không gọi Claude hoặc tạo phiên Codex CLI lồng nhau. Chỉ merge khi đủ "Điều kiện agent tự merge" (`AGENTS.md` §6).
 
 ## Cách gọi
 
@@ -162,7 +162,7 @@ CHANGES_REQUESTED hoặc CI/conflict chặn merge → lặp:
 
 Không dừng chỉ vì xong một lượt review. Giữ chặn an toàn: quá 5 vòng sửa, cùng finding không tiến triển
 2 vòng, cần quyết định scope/quyền không có → HANDOFF/BLOCKED với bằng chứng và hỏi đúng điểm cần quyết định.
-Không hạ mức finding/tắt test/bỏ check để approve. Không auto-merge/bypass bảo vệ branch.
+Không hạ mức finding/tắt test/bỏ check để approve. Không bật auto-merge hay bypass bảo vệ branch.
 
 ## Kết thúc và resume
 
@@ -170,7 +170,7 @@ Cập nhật state/report sau mỗi bước: stage, agent IDs, artifact, tested/
 Chỉ tái dùng evidence khi kiểm được còn áp dụng cho code hiện tại. Report chỉ ghi skill thật sự mở và lệnh/log thật;
 log worker không có định dạng CLI cũ thì ghi agent ID/evidence thực tế, không bịa log để qua `run.mjs skills`.
 PARTIAL/BLOCKED → `HANDOFF.md` nêu bước tiếp theo/điều kiện tiếp tục, không mặc định chờ Claude.
-Đủ điều kiện → ghi `MERGE_READY`, báo link PR, vai/worker, số vòng sửa, evidence local/CI, P2 còn lại và “PR sẵn sàng merge — bạn tự merge”.
+Đủ điều kiện → ghi `MERGE_READY`, Codex chính tự merge theo `AGENTS.md` §6, báo link PR, vai/worker, số vòng sửa, evidence local/CI, P2 còn lại và “PR đã merge (<SHA>)”.
 Chỉ ghi `story.mjs done`, heading hoàn thành và evidence hoàn thành/CI trong commit `docs(roadmap): <ID> done`
 sau merge theo `AGENTS.md`. Test evidence và tick AC có bằng chứng local vẫn ghi trước PR; không đánh dấu story xong trước merge.
 Sau khi push lịch sử có mốc mới, ghi URL Full regression và SHA vào bàn giao phát hành. Theo dõi riêng với PR đã merge.

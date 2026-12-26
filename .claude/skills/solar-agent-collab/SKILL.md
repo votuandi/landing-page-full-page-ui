@@ -67,7 +67,7 @@ membership admin; entitlement phía server/API; dependency; reduced motion và n
 test/bằng chứng cho AC và các kiểm tra DoD.
 Người viết sửa P0/P1 và case thiếu, Claude commit/push, reviewer review lại SHA cuối.
 Nhãn agent:codex / agent:claude chỉ người viết chính (split: Codex); reviewer ghi trong body.
-Playbook bảo đảm nhãn tồn tại rồi gắn bằng MCP/gh sau tạo PR. Không tự merge.
+Playbook bảo đảm nhãn tồn tại rồi gắn bằng MCP/gh sau tạo PR. Merge theo "Điều kiện agent tự merge" (`AGENTS.md` §6).
 
 Job pr-meta kiểm story ID trong title trên mọi PR kể cả edited, dùng PR_TITLE.
 Workflow fail chưa chứng minh merge bị chặn: required check cần xác nhận riêng;

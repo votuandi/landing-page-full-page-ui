@@ -135,7 +135,7 @@ Trong Claude Code, mỗi story chạy bằng playbook **`/run-story <ID|next>`**
 Codex chính điều phối subagent/worker riêng cho **plan → implement (cả design pass/e2e nếu có) → test → tạo PR → reviewer mới độc lập**.
 Planner hỏi sâu người dùng ("grill me") khi thiếu quyết định chặn; đủ thông tin thì tiếp tục, không bắt buộc duyệt plan trừ `--confirm`.
 Review chặn merge → implementer sửa, tester kiểm lại, reviewer độc lập review SHA cuối, lặp tới khi đủ điều kiện merge;
-giữ chặn an toàn 5 vòng/không tiến triển, không agent nào tự merge.
+giữ chặn an toàn 5 vòng/không tiến triển; đủ "Điều kiện agent tự merge" dưới đây thì Codex chính merge.
 Đây là ngoại lệ được người dùng yêu cầu cho phân vai Claude/Codex bên dưới và skill `solar-story-plan`/`solar-story-exec`:
 không cần Claude duyệt plan, quản lý Git, design pass, viết/chạy e2e hoặc review; Codex chính làm Git/PR theo quyền thực tế,
 worker không đổi branch/commit/push. Reviewer không từng tham gia plan/implement/test và dùng context mới.
@@ -163,8 +163,13 @@ Các bước 1–5 dưới đây và routing mặc định tiếp tục áp dụ
    **Cân tải**: `"budget"` trong `routing.json` — `balanced` (mặc định), `claude-saver` khi Claude sắp hết quota,
    `codex-saver` khi Codex sắp hết. Xem tỷ lệ: `node scripts/agents/story.mjs load`.
 5. Review liệt kê issue + case chưa cover AC/yêu cầu của story. Finding P0/P1 và case chưa cover → người viết sửa,
-   review lại, lặp tới khi PR merge được (APPROVE, CI xanh, không conflict; chặn an toàn 5 vòng) rồi báo người dùng.
-   **Không agent nào tự merge.**
+   review lại, lặp tới khi PR merge được (APPROVE, CI xanh, không conflict; chặn an toàn 5 vòng) rồi agent điều phối tự merge và báo người dùng.
+   **Điều kiện agent tự merge** (quyết định người dùng 26/12/2026), phải đủ cả:
+   - Reviewer theo routing đã `APPROVE` trên SHA code cuối, không còn P0/P1 và mục "Chưa cover". PR không thuộc story:
+     agent đọc hết diff trước khi merge.
+   - Mọi check CI xanh hoặc skipped có chủ đích, không conflict, không phải draft. Còn check đỏ, kể cả nghi flaky → không merge, báo người dùng.
+   - `gh pr merge <số> --squash --match-head-commit <SHA đã review>`. Cấm `--admin`, bỏ check hoặc sửa bảo vệ nhánh để merge.
+   Người dùng yêu cầu dừng trước merge thì theo yêu cầu đó. Chỉ áp dụng cho PR vào base của story, không cho `master` hay deploy.
 
 Skill đã cài trong `.agents/skills` (lý do chọn/bỏ: ADR D16, D22). **Codex dùng skill như Claude**: danh sách theo vai
 (exec / tự review / sửa / review / plan) và loại story nằm ở `"skills"` trong `routing.json` (`story.mjs info` → `S.skills`),
