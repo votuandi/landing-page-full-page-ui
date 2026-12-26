@@ -264,3 +264,26 @@ test("E15-S02: console kiểm tra truy cập trên ứng dụng riêng, không k
   assert.deepEqual(scope([spec], diff)["e2e:console"], { name: "e2e:console", mode: "files", files: [spec] });
   assert.ok(affectedChecks(["packages/auth/src/realm.ts"]).includes("e2e:console"));
 });
+
+// PR #108 (E15-S05): git cắt dòng hunk ở 80 byte, tên test tiếng Việt dài mất nháy đóng → sửa một test mà chạy cả 37 test admin.
+test("e2eScope: tên test bị git cắt trong dòng hunk vẫn chỉ chạy test đó", () => {
+  const spec = "tooling/visual/admin.spec.ts";
+  const at = (context, body = "+  await expect(menu).toHaveCount(1);") => scope([spec], `diff --git a/${spec} b/${spec}\n@@ -9,0 +10 @@ ${context}\n${body}`)["e2e:admin"];
+  // Như git: cắt theo byte; cắt giữa ký tự UTF-8 thì giải mã ra U+FFFD.
+  const cut = (line, bytes) => Buffer.from(line).subarray(0, bytes).toString("utf8");
+  const title = "E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản lý", line = `test("${title}", async ({ page }) => {`;
+  const cuts = Array.from({ length: 16 }, (_, i) => 65 + i);
+  for (const bytes of cuts) {
+    const context = cut(line, bytes), result = at(context);
+    assert.equal(result.mode, "grep", context);
+    assert.ok(!result.grep.includes("\uFFFD") && title.includes(result.grep) && result.grep.length > 40, result.grep);
+  }
+  assert.ok(cuts.some((bytes) => cut(line, bytes).endsWith("\uFFFD")), "phải có ca cắt giữa ký tự");
+  // Ký tự regex trong phần bị cắt được escape; dấu \ lẻ ở cuối bị bỏ.
+  assert.equal(at('test("lead channels (E11-S02) gửi thử \\').grep, "lead channels \\(E11-S02\\) gửi thử ");
+  // Quá ngắn để nhận ra test, hoặc không phải test: vẫn chạy cả file.
+  assert.equal(at('test("lead').mode, "files");
+  assert.equal(at('test.describe("nhóm test có tên rất dài mà git đã cắt mất').mode, "files");
+  // Đổi helper cấp file ngay sau một test tên dài vẫn chạy cả file.
+  assert.equal(at(cut(line, 80), "+const helper = 1;").mode, "files");
+});
