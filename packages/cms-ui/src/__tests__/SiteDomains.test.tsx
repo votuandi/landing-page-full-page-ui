@@ -39,6 +39,14 @@ test("read-only, disabled, full, platform and removed states", () => {
   assert.match(html, /Đã gỡ/);
 });
 
+test("E15-S03 a former subdomain shows its redirect deadline and cannot become primary", () => {
+  const alias = { ...row, platform: true, status: "active" as const };
+  assert.match(renderToStaticMarkup(<SiteDomains {...props} limit={1} rows={[alias]} />), /Đặt làm tên miền chính/);
+  const html = renderToStaticMarkup(<SiteDomains {...props} limit={1} rows={[{ ...alias, redirectUntil: "2027-03-25T17:00:00.000Z" }]} />);
+  assert.match(html, /Chuyển hướng đến 26\/3\/2027/);
+  assert.doesNotMatch(html, /Đặt làm tên miền chính/);
+});
+
 test("clipboard failure gives manual fallback and refresh stops at unmount", async t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const refreshAction = t.mock.fn(async () => {});

@@ -52,3 +52,7 @@ export { abTestSchema, parseAbTest, saveAbTest, recordAbView, runningAbTest, abT
 export type { AbTest, SaveAbTestInput } from "./abTests.ts";
 export { SiteDomainError, changeSiteDomain, listSiteDomains } from "./siteDomains.ts";
 export type DomainVerification = ReturnType<typeof import("./domainVerification.ts").domainVerification>;
+export { PlatformError, platformErrorCode, platformErrorText, type PlatformErrorCode } from "./platformError.ts";
+export type { SiteSummary } from "./platformSites.ts";
+export type { AuditRow } from "./platformAudit.ts";
+export type { CustomerInput } from "./platformCustomers.ts";

@@ -151,6 +151,9 @@ importers:
       '@solar/env':
         specifier: workspace:*
         version: link:../../packages/env
+      '@solar/plans':
+        specifier: workspace:*
+        version: link:../../packages/plans
       '@solar/themes':
         specifier: workspace:*
         version: link:../../packages/themes

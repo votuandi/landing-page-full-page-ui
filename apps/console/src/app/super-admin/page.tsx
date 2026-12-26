@@ -21,7 +21,7 @@ export default async function Admins({ searchParams }: { searchParams: Promise<{
     select: { id: true, email: true, name: true, status: true }, orderBy: { email: "asc" },
   });
   const { loi, ok } = await searchParams;
-  return <Shell admins email={rows.find(row => row.id === session.accountId)!.email}>
+  return <Shell current="Super admin" email={rows.find(row => row.id === session.accountId)!.email}>
     <h1>Super admin</h1>
     {loi && <p role="alert" className="notice">{loi === "mat-khau" ? "Hãy chọn mật khẩu mạnh từ 10 đến 128 ký tự." :
       loi === "them" ? "Không thể thêm tài khoản. Kiểm tra họ tên và email chưa sử dụng." : "Không thể cập nhật. Hãy tải lại danh sách."}</p>}

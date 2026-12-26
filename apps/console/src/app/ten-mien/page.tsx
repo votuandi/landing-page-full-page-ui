@@ -17,7 +17,7 @@ export default async function Domains({ searchParams }: { searchParams: Promise<
   const selected = sites.find(site => site.siteId === query.site);
   const model = selected && await listSiteDomains(db, { ...config(), actorId, tenantId: selected.tenantId, siteId: selected.siteId });
 
-  return <Shell domains email={actor.email}>
+  return <Shell current="Tên miền" email={actor.email}>
     <h1>Tên miền</h1>
     <p className="mb-4 text-sm text-fg-muted">Cloudflare toàn nền tảng · {cost.count} tên miền · Ước tính{" "}
       <strong className="text-fg">{cost.usd.toLocaleString("vi-VN", { minimumFractionDigits: 2 })} USD/tháng</strong></p>

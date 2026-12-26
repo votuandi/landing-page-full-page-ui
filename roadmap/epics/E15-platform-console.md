@@ -68,9 +68,9 @@ quyền vận hành khỏi tài khoản của khách.
     mở site công khai, nút "Ghost vào CMS" (S07), tab nhật ký.
   - Nhật ký kiểm toán toàn nền tảng: lọc theo site, người thực hiện, hành động, khoảng ngày.
 - **AC**:
-  - [ ] Mọi thao tác ghi `AuditLog` (`actorType: platform_admin`), có test cho từng action.
-  - [ ] Tạm ngưng site → host công khai trả 403 và CMS site từ chối đăng nhập trong ≤ 60 s.
-  - [ ] Danh sách 500 site tải ≤ 1 s (phân trang phía server).
+  - [x] Mọi thao tác ghi `AuditLog` (`actorType: platform_admin`), có test cho từng action. `platformSites.int.test.ts`, `platformCustomers.int.test.ts`.
+  - [x] Tạm ngưng site → host công khai trả 403 và CMS site từ chối đăng nhập trong ≤ 60 s. `platformSites.int.test.ts` "đổi gói, stale, tạm ngưng", web `proxy.test.ts` (403), admin `host.test.ts` (60 s) và `proxy.test.ts`.
+  - [x] Danh sách 500 site tải ≤ 1 s (phân trang phía server). `platformSites.int.test.ts` "500 site".
 - Phụ thuộc: S02, E6-S03 · Agent: Codex · Cỡ: M
 
 ### E15-S04 · Quản lý tài khoản site admin từ console

@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -7,7 +8,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate" | "sites" | "siteState") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -147,12 +148,23 @@ test("console: form mở sẵn không thể thêm admin khi phiên không còn �
   }
 });
 
-async function openDomains(page: Page, site: string) {
+async function enter(page: Page) {
   await login(page, email, password);
   const secret = await page.getByLabel("Khóa thiết lập").inputValue();
   await page.getByLabel("Mã xác thực").fill(totp(secret));
   await page.getByRole("button", { name: "Xác nhận" }).press("Enter");
   await expect(page).toHaveURL(/:3002\/$/);
+}
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error" && /hydrat/i.test(message.text())) errors.push(message.text()); });
+  return errors;
+}
+
+async function openDomains(page: Page, site: string) {
+  await enter(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("link", { name: "Tên miền", exact: true }).click();
   await page.getByLabel("Chọn site").selectOption(site);
@@ -227,5 +239,185 @@ test("console: Gỡ cặp Cloudflare và xem chi phí", async ({ page }, info) =
     for (const name of [host, "www." + host]) {
       await expect(page.getByRole("article", { name, exact: true })).toContainText("Đã gỡ");
     }
+  } finally { fixture("cleanup"); }
+});
+
+type SiteState = { slug: string; status: string; planId: string; planExpiresAt: string | null; customer: { name: string } | null;
+  siteUsers: { username: string }[]; domains: { hostname: string; status: string; isPrimary: boolean; redirectUntil: string | null }[] };
+const siteState = () => JSON.parse(fixture("siteState")) as SiteState;
+
+// caret: "initial" — hiding the caret writes a style into inputs, which React reports when hydration is still running.
+test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdomain, nhật ký", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  const company = `[DỮ LIỆU MẪU] Công ty ${id}`, siteName = `[DỮ LIỆU MẪU] Site ${id}`;
+  fixture("create");
+  try {
+    const siteId = fixture("sites");
+    await enter(page);
+    await page.getByRole("link", { name: "Customer", exact: true }).click();
+    await expect(page).toHaveURL(/\/customer$/);
+
+    await test.step("customer: dữ liệu sai bị từ chối, dữ liệu đúng được lưu", async () => {
+      await page.goto("/customer/moi");
+      await page.getByLabel("Tên công ty").fill(company);
+      await page.getByLabel("Người liên hệ").fill("[DỮ LIỆU MẪU] Liên hệ");
+      await page.getByLabel("Số điện thoại").fill("12");
+      // The browser blocks this first; the server must reject it on its own.
+      await page.getByRole("form", { name: "Thông tin customer" }).evaluate((form: HTMLFormElement) => { form.noValidate = true; });
+      await page.getByRole("button", { name: "Lưu customer" }).click();
+      await expect(page.locator('p[role="alert"]')).toBeVisible();
+      await expect(page.getByLabel("Tên công ty")).toHaveValue(company);
+      await expect(page.getByLabel("Người liên hệ")).toHaveValue("[DỮ LIỆU MẪU] Liên hệ");
+      await page.getByLabel("Số điện thoại").fill("0900000153");
+      await page.getByRole("button", { name: "Lưu customer" }).click();
+      await expect(page).toHaveURL(/\/customer\/[0-9a-f-]{36}\?ok=/);
+    });
+    const customerUrl = page.url().split("?")[0]!;
+
+    await test.step("site: tìm rồi mở chi tiết", async () => {
+      await page.getByRole("navigation").getByRole("link", { name: "Site", exact: true }).click();
+      await page.getByRole("search").getByLabel("Tìm kiếm").fill("e15-" + id);
+      await page.getByRole("button", { name: "Lọc" }).click();
+      const row = page.getByRole("article", { name: siteName, exact: true });
+      await expect(row).toContainText("Cơ bản");
+      await expect(row).toContainText(`e15-${id}.solar.localhost`);
+      await expect(page.getByRole("article")).toHaveCount(1);
+      await row.getByRole("link", { name: siteName }).click();
+      await expect(page).toHaveURL(new RegExp("/site/" + id));
+      await expect(page.getByRole("button", { name: "Ghost vào CMS" })).toBeDisabled();
+      await expect(page.getByRole("link", { name: "Mở site" })).toHaveAttribute("href", new RegExp(`//e15-${id}\\.solar\\.localhost`));
+      await expect(page.getByRole("link", { name: "Quản lý tên miền" })).toHaveAttribute("href", "/ten-mien?site=" + siteId);
+      await page.screenshot({ path: info.outputPath("site.png"), fullPage: true, caret: "initial" });
+    });
+
+    await test.step("gắn customer, đổi gói và hạn", async () => {
+      const owner = page.getByRole("form", { name: "Customer của site" });
+      await owner.getByLabel("Customer", { exact: true }).selectOption({ label: company });
+      await owner.getByRole("button", { name: "Lưu customer" }).click();
+      await expect(page.getByRole("status")).toBeVisible();
+      expect(siteState().customer?.name).toBe(company);
+      const plan = page.getByRole("form", { name: "Gói dịch vụ" });
+      await plan.getByLabel("Gói", { exact: true }).selectOption("pro");
+      await plan.getByLabel("Ngày hết hạn").fill("2040-01-15");
+      await plan.getByRole("button", { name: "Lưu gói" }).click();
+      await expect.poll(() => siteState().planId).toBe("pro");
+      expect(siteState().planExpiresAt).toBe("2040-01-15T16:59:59.999Z");
+      await expect(plan.getByLabel("Ngày hết hạn")).toHaveValue("2040-01-15");
+    });
+
+    await test.step("tạm ngưng rồi kích hoạt lại", async () => {
+      const status = page.getByRole("form", { name: "Trạng thái site" });
+      await page.getByText("Tạm ngưng site", { exact: true }).click();
+      await status.getByLabel("Lý do").fill("Kiểm thử");
+      await status.getByRole("button", { name: "Xác nhận tạm ngưng" }).click();
+      await expect.poll(() => siteState().status).toBe("suspended");
+      await status.getByRole("button", { name: "Kích hoạt lại" }).click();
+      await expect.poll(() => siteState().status).toBe("active");
+    });
+
+    await test.step("đổi subdomain: giữ host cũ 90 ngày, giữ username", async () => {
+      const rename = page.getByRole("form", { name: "Đổi subdomain" });
+      const submit = async (slug: string) => {
+        await page.locator("summary").filter({ hasText: "Đổi subdomain" }).click();
+        await rename.getByLabel("Subdomain mới").fill(slug);
+        await rename.getByRole("button", { name: "Xác nhận đổi subdomain" }).click();
+      };
+      await submit(`e15-0-${id}`);
+      await expect(page).toHaveURL(/loi=duplicate/);
+      expect(siteState().slug).toBe("e15-" + id);
+      await submit("moi-" + id);
+      await expect(page.getByRole("link", { name: "Mở site" })).toHaveAttribute("href", new RegExp(`//moi-${id}\\.solar\\.localhost`));
+      const state = siteState();
+      expect(state.slug).toBe("moi-" + id);
+      expect(state.siteUsers).toEqual([{ username: "e15_admin" }]);
+      const [old, current] = state.domains;
+      expect(current).toMatchObject({ hostname: `moi-${id}.solar.localhost`, status: "active", isPrimary: true, redirectUntil: null });
+      expect(old).toMatchObject({ hostname: `e15-${id}.solar.localhost`, status: "active", isPrimary: false });
+      expect((Date.parse(old!.redirectUntil!) - Date.now()) / 86_400_000).toBeCloseTo(90, 1);
+      await page.getByRole("link", { name: "Quản lý tên miền" }).click();
+      const alias = page.getByRole("article", { name: old!.hostname, exact: true });
+      await expect(alias).toContainText("Chuyển hướng đến");
+      await expect(alias.getByRole("button")).toHaveCount(0);
+    });
+
+    await test.step("nhật ký của site và toàn nền tảng", async () => {
+      await page.goto("/site/" + id);
+      await page.getByRole("navigation", { name: "Mục của site" }).getByRole("link", { name: "Nhật ký" }).click();
+      await expect(page).toHaveURL(/tab=nhat-ky/);
+      await expect(page.locator('[data-audit="site.subdomain.change"]')).toHaveCount(1);
+      await expect(page.locator('[data-audit="tenant.plan.change"]')).toHaveCount(3);
+      await expect(page.locator('[data-audit="site.view"]')).toHaveCount(0);
+      await page.goto("/nhat-ky");
+      await page.getByLabel("Hành động").fill("site.subdomain.change");
+      await page.getByRole("button", { name: "Lọc" }).click();
+      await expect(page.locator('[data-audit="site.subdomain.change"]').first()).toContainText("moi-" + id);
+      await expect(page.locator('[data-audit]:not([data-audit="site.subdomain.change"])')).toHaveCount(0);
+    });
+
+    await test.step("xóa customer chỉ khi không còn site", async () => {
+      const remove = async () => {
+        await page.goto(customerUrl);
+        await page.getByText("Xóa customer", { exact: true }).click();
+        await page.getByRole("button", { name: "Xác nhận xóa" }).click();
+      };
+      await remove();
+      await expect(page).toHaveURL(/loi=hasSites/);
+      await page.goto("/site/" + id);
+      const owner = page.getByRole("form", { name: "Customer của site" });
+      await owner.getByLabel("Customer", { exact: true }).selectOption("");
+      await owner.getByRole("button", { name: "Lưu customer" }).click();
+      await expect(page).toHaveURL(/ok=assigned/);
+      expect(siteState().customer).toBeNull();
+      await remove();
+      await expect(page).toHaveURL(/\/customer\?ok=/);
+    });
+    expect(errors).toEqual([]);
+  } finally { fixture("cleanup"); }
+});
+
+test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt JavaScript", async ({ page, context, browser }, info) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  fixture("create");
+  try {
+    fixture("sites");
+    await enter(page);
+    await page.goto("/site?q=" + id);
+    await page.getByRole("search").getByLabel("Gói").selectOption("pro");
+    await page.getByRole("search").getByLabel("Giao diện").selectOption("t12");
+    await page.getByRole("button", { name: "Lọc" }).click();
+    await expect(page.getByRole("article")).toHaveCount(25);
+    await page.screenshot({ path: info.outputPath("sites.png"), fullPage: true, caret: "initial" });
+    await page.getByRole("navigation", { name: "Phân trang" }).getByRole("link").last().click();
+    await expect(page.getByRole("article")).toHaveCount(5);
+    await expect(page.getByRole("search").getByLabel("Gói")).toHaveValue("pro");
+    // Client navigation back to the unfiltered list must not leave the old choice in the select.
+    await page.getByRole("navigation", { name: "Quản trị" }).getByRole("link", { name: "Site", exact: true }).click();
+    await expect(page).toHaveURL(/\/site$/);
+    await expect(page.getByRole("search").getByLabel("Gói")).toHaveValue("");
+    await page.goto("/site?page=abc&q=" + encodeURIComponent("%_" + id));
+    await expect(page.getByRole("article")).toHaveCount(0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ["/site?q=" + id, "/site/" + id, `/site/${id}?tab=nhat-ky`, "/customer", "/customer/moi", "/nhat-ky"]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
+      expect(violations.map(item => [item.id, item.nodes.map(node => node.target)]), path).toEqual([]);
+      await page.screenshot({ path: info.outputPath(path.replace(/[^a-z-]+/gi, "_") + ".png"), fullPage: true, caret: "initial" });
+    }
+    expect((await page.goto("/site/khong-hop-le"))?.status()).toBe(404);
+
+    const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState(),
+      baseURL: "http://console.solar.localhost:3002", extraHTTPHeaders: { "X-Forwarded-For": "192.0.2.45" } });
+    try {
+      const tab = await plain.newPage();
+      await tab.goto("/site");
+      await tab.getByLabel("Tìm kiếm").fill("e15-" + id);
+      await tab.getByRole("button", { name: "Lọc" }).click();
+      await expect(tab.getByRole("article")).toHaveCount(1);
+    } finally { await plain.close(); }
+    expect(errors).toEqual([]);
   } finally { fixture("cleanup"); }
 });

@@ -1,6 +1,6 @@
 import { createPlatformDb, forPlatform, forTenant } from "@solar/db";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createRealm, memoryStore, hashPassword } from "@solar/auth";
 
 async function main() {
@@ -37,6 +37,25 @@ async function main() {
         }
       }
       process.stdout.write(site.id);
+    } else if (action === "sites") {
+      // One complete site plus 30 empty ones: list columns, pagination and the subdomain change need no seed data.
+      const slug = "e15-" + id, name = `[DỮ LIỆU MẪU] Site ${id}`;
+      await db.tenant.create({ data: { id, slug, name, planId: "basic", status: "active" } });
+      const repo = forTenant(db, id);
+      const site = await repo.site.create({ name, themeId: "t15", profile: { name } });
+      await repo.domain.create({ siteId: site.id, hostname: slug + ".solar.localhost", status: "active", isPrimary: true, verificationToken: id });
+      await repo.siteUser.create({ name, username: "e15_admin", role: "owner", status: "active", passwordHash: "unused" });
+      await repo.lead.create({ siteId: site.id, source: "e2e", phone: "0900000000", data: {} });
+      const many = Array.from({ length: 30 }, (_, index) => ({
+        id: randomUUID(), slug: `e15-${index}-${id}`, name: `[DỮ LIỆU MẪU] Trang ${index} ${id}`, planId: "pro" }));
+      await db.tenant.createMany({ data: many });
+      for (const tenant of many) await forTenant(db, tenant.id).site.create({ name: tenant.name, themeId: "t12", profile: { name: tenant.name } });
+      process.stdout.write(site.id);
+    } else if (action === "siteState") {
+      const tenant = await db.tenant.findUniqueOrThrow({ where: { id }, select: { slug: true, status: true, planId: true, planExpiresAt: true,
+        customer: { select: { name: true } }, siteUsers: { select: { username: true } },
+        domains: { select: { hostname: true, status: true, isPrimary: true, redirectUntil: true }, orderBy: { createdAt: "asc" } } } });
+      process.stdout.write(JSON.stringify(tenant));
     } else if (action === "dnsError") {
       const repo = forTenant(db, id);
       for (const hostname of [id + ".test", "www." + id + ".test"]) {
@@ -62,6 +81,9 @@ async function main() {
       } });
     } else if (action === "cleanup") {
       await db.tenant.deleteMany({ where: { id, slug: "e9-" + id } });
+      // The subdomain test renames its tenant, so match the generated name instead of the slug.
+      await db.tenant.deleteMany({ where: { name: { startsWith: "[DỮ LIỆU MẪU]", endsWith: id } } });
+      await forPlatform(db).customer.deleteMany({ where: { name: { startsWith: "[DỮ LIỆU MẪU]", endsWith: id } } });
       await platformAdmin.deleteMany({ where: { email: { in: [email, blocked, `target-${id}@example.test`] } } });
     }
   } finally { await db.$disconnect(); }

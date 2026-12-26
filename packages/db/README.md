@@ -297,6 +297,9 @@ và www được thêm trong một giao dịch, dùng chung token và tính mộ
 Chuyển domain sang tenant khác: gỡ bản ghi cũ, tạo bản ghi `pending` với
 `verificationToken` mới rồi xác minh lại (E9-S02). Invalidate toàn bộ
 host bị ảnh hưởng sau commit; đổi primary phải invalidate cả alias của site.
+`forPlatform(db).sites`, `.customers` và `.audit` phục vụ console. Mọi hàm nhận `actorId` và ghi AuditLog cùng transaction.
+`sites.rename` khóa Site rồi Tenant, giữ host cũ với `Domain.redirectUntil` (90 ngày). Worker gọi `sites.purgeRedirects` mỗi giờ.
+Lỗi nghiệp vụ là `PlatformError`, nhận diện bằng `platformErrorCode(error)` thay cho `instanceof`.
 Trigger trên Domain giữ mốc `statusSince` qua các lần poll, chỉ đặt lại khi trạng thái đổi.
 Cloudflare mất SSL trên miền chính chuyển miền đó sang error và giữ nguyên lựa chọn.
 Sau hơn 24 giờ, danh sách tên miền hiển thị cảnh báo. Super admin có thể chọn lại subdomain nền tảng đang active.

@@ -154,6 +154,7 @@ erDiagram
     String verificationToken
     DateTime lastCheckedAt
     DateTime checkRequestedAt
+    DateTime redirectUntil
     DateTime verifiedAt
     SslProvider sslProvider
     String cfHostnameId
