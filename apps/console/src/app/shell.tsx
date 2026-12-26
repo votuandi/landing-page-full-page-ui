@@ -1,9 +1,10 @@
 import { AdminShell } from "@solar/ui";
 import { logout } from "./actions";
 
-export const upcoming = ["Cấu hình nền tảng", "Thống kê"];
+export const upcoming = ["Thống kê"];
 const pages = [
   { href: "/customer", label: "Customer" }, { href: "/site", label: "Site" }, { href: "/ten-mien", label: "Tên miền" }, { href: "/nhat-ky", label: "Nhật ký" },
+  { href: "/cau-hinh", label: "Cấu hình nền tảng" },
 ] as const;
 type Section = "Tổng quan" | "Super admin" | typeof pages[number]["label"];
 

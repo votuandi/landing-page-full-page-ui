@@ -67,6 +67,15 @@ async function main() {
       await db.tenant.create({ data: { id, slug: "e15-" + id, name, planId: "pro", status: "active", addons: ["press"],
         featureOverrides: { dealer: { on: true, reason: "[DỮ LIỆU MẪU] Đã hết hạn", until: "2026-01-31T16:59:59.999Z" } } } });
       await forTenant(db, id).site.create({ name, themeId: "t15", profile: { name } });
+    } else if (action === "settings") {
+      // Platform settings are global: start from defaults, plus a key this code does not know.
+      await db.platformSetting.deleteMany();
+      await db.platformSetting.create({ data: { key: "e2e.unknown", value: { any: 1 } } });
+    } else if (action === "settingState") {
+      const rows = await db.platformSetting.findMany({ where: { key: { not: "e2e.unknown" } } });
+      process.stdout.write(JSON.stringify(Object.fromEntries(rows.map(row => [row.key, row.value]))));
+    } else if (action === "settingsCleanup") {
+      await db.platformSetting.deleteMany();
     } else if (action === "featureState") {
       process.stdout.write(JSON.stringify(await db.tenant.findUniqueOrThrow({ where: { id },
         select: { featureOverrides: true, limitOverrides: true, permissionPolicy: true } })));

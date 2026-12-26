@@ -76,15 +76,15 @@ test("giới hạn: cộng số nguyên 1–9999, xóa khi trống hoặc 0", ()
 });
 
 test("hiệu lực: tạm ngưng, tắt toàn nền tảng, phụ thuộc và override hết hạn", () => {
-  assert.deepEqual(effective(site, "calculator", [], now), { on: true });
+  assert.deepEqual(effective(site, "calculator", { now }), { on: true });
   // A missing prerequisite only matters once the feature itself is on.
-  assert.deepEqual(effective({ ...site, addons: [] }, "quoteCart", [], now), { on: false });
-  assert.deepEqual(effective(site, "quoteCart", [], now), { on: false, note: "Cần bật Danh mục sản phẩm" });
+  assert.deepEqual(effective({ ...site, addons: [] }, "quoteCart", { now }), { on: false });
+  assert.deepEqual(effective(site, "quoteCart", { now }), { on: false, note: "Cần bật Danh mục sản phẩm" });
   const cart = (on: boolean, until?: string) => ({ ...site, addons: [], featureOverrides: { quoteCart: { on, reason, ...(until && { until }) } } });
-  assert.deepEqual(effective(cart(true), "quoteCart", [], now), { on: false, note: "Cần bật Danh mục sản phẩm" });
-  for (const off of [cart(false), cart(true, now.toISOString())]) assert.deepEqual(effective(off, "quoteCart", [], now), { on: false });
-  assert.deepEqual(effective(site, "quoteCart", ["quoteCart"], now), { on: false, note: "Tắt toàn nền tảng" });
-  assert.deepEqual(effective({ ...site, status: "suspended" }, "quoteCart", ["quoteCart"], now), { on: false, note: "Site tạm ngưng" });
+  assert.deepEqual(effective(cart(true), "quoteCart", { now }), { on: false, note: "Cần bật Danh mục sản phẩm" });
+  for (const off of [cart(false), cart(true, now.toISOString())]) assert.deepEqual(effective(off, "quoteCart", { now }), { on: false });
+  assert.deepEqual(effective(site, "quoteCart", { disabled: ["quoteCart"], now }), { on: false, note: "Tắt toàn nền tảng" });
+  assert.deepEqual(effective({ ...site, status: "suspended" }, "quoteCart", { disabled: ["quoteCart"], now }), { on: false, note: "Site tạm ngưng" });
   const featureOverrides = { shorts: { on: true, reason, until: now.toISOString() } };
-  assert.deepEqual(effective({ ...site, featureOverrides }, "shorts", [], now), { on: false });
+  assert.deepEqual(effective({ ...site, featureOverrides }, "shorts", { now }), { on: false });
 });
