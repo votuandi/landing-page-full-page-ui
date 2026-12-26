@@ -1,0 +1,31 @@
+Error: Route "/lab/presets/[id]": Next.js encountered runtime data during prerendering or a navigation.
+
+`cookies()`, `headers()`, `params`, or `searchParams` accessed outside of `<Suspense>` prevents the route from being prerendered or the navigation from being instant, leading to a slower user experience.
+
+Ways to fix this:
+  - [stream] Provide a placeholder with `<Suspense fallback={...}>` around the data access
+  - [block] Set `export const instant = false` to allow a blocking route
+
+Learn more: https://nextjs.org/docs/messages/blocking-prerender-runtime
+    at PresetLabPage (src/app/(site)/lab/presets/[id]/page.tsx:12:18)
+  10 |   params: Promise<{ id: string }>; searchParams: Promise<{ theme?: string; subpage?: string }>;
+  11 | }) {
+> 12 |   const { id } = await params;
+     |                  ^
+ GET /lab/presets/t01 200 in 18.3s (next.js: 15.4s, proxy.ts: 423ms, generate-params: 1812ms, application-code: 698ms)
+ GET /lab/presets/t15 200 in 19.6s (next.js: 15.3s, proxy.ts: 423ms, generate-params: 1860ms, application-code: 1968ms)
+ GET /lab/presets/t01 200 in 5.7s (next.js: 2.6s, proxy.ts: 524ms, generate-params: 46ms, application-code: 2.4s)
+ GET /lab/presets/t02 200 in 265ms (next.js: 9ms, proxy.ts: 13ms, generate-params: 53ms, application-code: 189ms)
+ GET /lab/presets/t03 200 in 406ms (next.js: 6ms, proxy.ts: 8ms, generate-params: 107ms, application-code: 285ms)
+ GET /lab/presets/t04 200 in 437ms (next.js: 7ms, proxy.ts: 14ms, generate-params: 98ms, application-code: 319ms)
+ GET /lab/presets/t05 200 in 464ms (next.js: 7ms, proxy.ts: 12ms, generate-params: 60ms, application-code: 385ms)
+ GET /lab/presets/t06 200 in 360ms (next.js: 7ms, proxy.ts: 12ms, generate-params: 68ms, application-code: 273ms)
+ GET /lab/presets/t07 200 in 574ms (next.js: 7ms, proxy.ts: 8ms, generate-params: 85ms, application-code: 474ms)
+ GET /lab/presets/t08 200 in 552ms (next.js: 5ms, proxy.ts: 12ms, generate-params: 87ms, application-code: 449ms)
+ GET /lab/presets/t09 200 in 471ms (next.js: 5ms, proxy.ts: 14ms, generate-params: 90ms, application-code: 361ms)
+ GET /lab/presets/t10 200 in 441ms (next.js: 4ms, proxy.ts: 11ms, generate-params: 72ms, application-code: 355ms)
+ GET /lab/presets/t11 200 in 593ms (next.js: 6ms, proxy.ts: 11ms, generate-params: 106ms, application-code: 469ms)
+ GET /lab/presets/t12 200 in 596ms (next.js: 4ms, proxy.ts: 7ms, generate-params: 98ms, application-code: 487ms)
+ GET /lab/presets/t13 200 in 572ms (next.js: 8ms, proxy.ts: 8ms, generate-params: 94ms, application-code: 461ms)
+ GET /lab/presets/t14 200 in 727ms (next.js: 161ms, proxy.ts: 10ms, generate-params: 99ms, application-code: 457ms)
+ GET /lab/presets/t15 200 in 659ms (next.js: 14ms, proxy.ts: 9ms, generate-params: 77ms, application-code: 559ms)
