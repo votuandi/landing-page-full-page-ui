@@ -1553,8 +1553,11 @@ test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản l
     await apex.getByRole("button", { name: "Kiểm tra ngay" }).click();
     await expect(noJS.getByText("Đã gửi yêu cầu kiểm tra DNS.")).toBeVisible();
   } finally { await noJS.close(); }
+  const menu = page.getByRole("link", { name: "Tên miền", exact: true });
+  await expect(menu).toHaveCount(1);
   fixture("domains-deny");
   await page.reload();
+  await expect(menu).toHaveCount(0);
   await expect(page.getByRole("article", { name: "www.admin-e9.test", exact: true })).toBeVisible();
   await expect(page.getByText("Bạn chỉ có quyền xem tên miền.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Kiểm tra ngay" })).toHaveCount(0);

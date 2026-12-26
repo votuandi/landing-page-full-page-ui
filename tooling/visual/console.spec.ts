@@ -8,7 +8,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate" | "sites" | "siteState" | "accounts" | "accountState") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate" | "sites" | "siteState" | "accounts" | "accountState" | "features" | "featureState") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -58,7 +58,7 @@ test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản l
     await page.getByLabel("Mã xác thực").fill(first);
     await page.getByRole("button", { name: "Xác nhận" }).press("Enter");
     await expect(page).toHaveURL(/:3002\/$/);
-    for (const name of ["Tổng quan", "Customer", "Site", "Tính năng & quyền", "Cấu hình nền tảng", "Thống kê", "Nhật ký", "Super admin"]) {
+    for (const name of ["Tổng quan", "Customer", "Site", "Cấu hình nền tảng", "Thống kê", "Nhật ký", "Super admin"]) {
       await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     }
     await page.screenshot({ path: info.outputPath("overview.png") });
@@ -553,6 +553,155 @@ test("E15-S04 tài khoản site 390px và tắt JavaScript", async ({ page, cont
       await tab.getByRole("button", { name: "Tạo và gửi lời mời" }).click();
       await expect(tab.getByLabel("Link mời", { exact: true })).toHaveValue(/\/moi\?token=/);
       await expect(tab.getByRole("article", { name: "Không JS", exact: true })).toBeVisible();
+    } finally { await plain.close(); }
+    expect(errors).toEqual([]);
+  } finally { fixture("cleanup"); }
+});
+
+const featureState = () => JSON.parse(fixture("featureState")) as {
+  featureOverrides: Record<string, { on: boolean; until?: string; reason: string }>;
+  limitOverrides: Record<string, { add: number; reason: string }>; permissionPolicy: { deny?: string[] } };
+const cell = (page: Page, row: string, col: string) => page.locator(`${row} [data-col="${col}"]`);
+
+test("E15-S05 tính năng, giới hạn và quyền", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  fixture("create");
+  try {
+    fixture("features");
+    await enter(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/site/" + id);
+    const path = `/site/${id}/tinh-nang`;
+    await expect(page.getByRole("navigation", { name: "Mục của site" }).getByRole("link", { name: "Tính năng & quyền" })).toHaveAttribute("href", path);
+    await page.goto(path);
+    const status = page.getByRole("main").getByRole("status"), alert = page.getByRole("main").getByRole("alert");
+    const edit = async (tab: Page, row: string) => {
+      await tab.locator(row).locator("summary").filter({ hasText: "Chỉnh" }).click();
+      return tab.locator(row).getByRole("form");
+    };
+
+    await test.step("ma trận: gói, tính năng thêm, override hết hạn, phụ thuộc", async () => {
+      for (const [key, plan, override, effective] of [["calculator", "Có trong gói", "Mặc định", "Đang bật"], ["press", "Tính năng thêm", "Mặc định", "Đang bật"],
+        ["shorts", "Không có", "Mặc định", "Đang tắt"], ["dealer", "Không có", "Bật", "Đang tắt"]] as const) {
+        const row = `[data-feature="${key}"]`;
+        await expect(cell(page, row, "plan")).toContainText(plan);
+        await expect(cell(page, row, "override")).toContainText(override);
+        await expect(cell(page, row, "effective")).toContainText(effective);
+      }
+      await expect(cell(page, '[data-feature="dealer"]', "until")).toContainText("Đã hết hạn 31/01/2026");
+      await page.screenshot({ path: info.outputPath("features.png"), fullPage: true, caret: "initial" });
+    });
+
+    await test.step("bật shorts có hạn; lý do bắt buộc", async () => {
+      const form = await edit(page, '[data-feature="shorts"]');
+      await expect(form).toHaveAccessibleName("Tính năng Video Shorts");
+      await form.getByLabel("Override").selectOption("on");
+      await form.getByLabel("Hết hạn").fill("2099-01-31");
+      await form.getByLabel("Lý do").fill("   ");
+      await form.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(alert).toContainText("Kiểm tra lại lý do");
+      expect(featureState().featureOverrides.shorts).toBeUndefined();
+      const again = await edit(page, '[data-feature="shorts"]');
+      await again.getByLabel("Override").selectOption("on");
+      await again.getByLabel("Hết hạn").fill("2099-01-31");
+      await again.getByLabel("Lý do").fill("Tặng dùng thử");
+      await again.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(status).toHaveText("Đã lưu tính năng của site.");
+      await expect(cell(page, '[data-feature="shorts"]', "effective")).toContainText("Đang bật");
+      await expect(cell(page, '[data-feature="shorts"]', "until")).toContainText("31/01/2099");
+      expect(featureState().featureOverrides.shorts).toEqual({ on: true, until: "2099-01-31T16:59:59.999Z", reason: "Tặng dùng thử" });
+    });
+
+    await test.step("bật giỏ báo giá khi thiếu danh mục sản phẩm báo rõ vì sao chưa chạy", async () => {
+      const form = await edit(page, '[data-feature="quoteCart"]');
+      await form.getByLabel("Override").selectOption("on");
+      await form.getByLabel("Lý do").fill("Thử");
+      await form.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(cell(page, '[data-feature="quoteCart"]', "effective")).toContainText("Cần bật Danh mục sản phẩm");
+    });
+
+    await test.step("hai tab: tab cũ không ghi đè", async () => {
+      const old = await page.context().newPage();
+      await old.goto(path);
+      const form = await edit(page, '[data-feature="calculator"]');
+      await form.getByLabel("Override").selectOption("off");
+      await form.getByLabel("Lý do").fill("Khách yêu cầu");
+      await form.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(cell(page, '[data-feature="calculator"]', "effective")).toContainText("Đang tắt");
+      const stale = await edit(old, '[data-feature="shorts"]');
+      await stale.getByLabel("Override").selectOption("default");
+      await stale.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(old.getByRole("main").getByRole("alert")).toContainText("vừa được người khác thay đổi");
+      await old.close();
+      expect(featureState().featureOverrides).toMatchObject({ shorts: { on: true }, calculator: { on: false, reason: "Khách yêu cầu" } });
+    });
+
+    await test.step("trả về mặc định", async () => {
+      const form = await edit(page, '[data-feature="calculator"]');
+      await form.getByLabel("Override").selectOption("default");
+      await form.getByRole("button", { name: "Lưu tính năng" }).click();
+      await expect(cell(page, '[data-feature="calculator"]', "override")).toContainText("Mặc định");
+      expect(featureState().featureOverrides).not.toHaveProperty("calculator");
+    });
+
+    await test.step("cộng thêm người dùng", async () => {
+      const row = '[data-limit="users"]', before = Number((await cell(page, row, "effective").innerText()).match(/\d+/)![0]);
+      const form = await edit(page, row);
+      await form.getByLabel("Cộng thêm").fill("2");
+      await form.getByLabel("Lý do").fill("Hợp đồng riêng");
+      await form.getByRole("button", { name: "Lưu giới hạn" }).click();
+      await expect(status).toHaveText("Đã lưu giới hạn của site.");
+      await expect(cell(page, row, "effective")).toContainText(String(before + 2));
+      expect(featureState().limitOverrides).toEqual({ users: { add: 2, reason: "Hợp đồng riêng" } });
+    });
+
+    await test.step("tắt quyền Quản lý tên miền, nhật ký giữ lý do", async () => {
+      const form = page.getByRole("form", { name: "Quyền trong CMS" });
+      await form.getByLabel("Quản lý tên miền", { exact: true }).check();
+      await form.getByLabel("Lý do (tùy chọn)").fill("Đội vận hành quản lý");
+      await form.getByRole("button", { name: "Lưu quyền" }).click();
+      await expect(status).toHaveText("Đã lưu quyền của site.");
+      await expect(form.getByLabel("Quản lý tên miền", { exact: true })).toBeChecked();
+      expect(featureState().permissionPolicy).toEqual({ deny: ["domains.manage"] });
+      await page.goto(`/site/${id}?tab=nhat-ky`);
+      const log = page.locator('[data-audit="tenant.plan.change"]');
+      await expect(log).toHaveCount(6);
+      await log.first().locator("summary").click();
+      await expect(log.first()).toContainText("Đội vận hành quản lý");
+    });
+    expect(errors).toEqual([]);
+  } finally { fixture("cleanup"); }
+});
+
+test("E15-S05 390px và tắt JavaScript", async ({ page, context, browser }, info) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  fixture("create");
+  try {
+    fixture("features");
+    await enter(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const path = `/site/${id}/tinh-nang`;
+    await page.goto(path);
+    for (const row of ['[data-feature="shorts"]', '[data-limit="users"]']) await page.locator(row).locator("summary").first().press("Enter");
+    await expect(page.locator('[data-feature="shorts"]').getByLabel("Lý do")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
+    expect(violations.map(item => [item.id, item.nodes.map(node => node.target)])).toEqual([]);
+    await page.screenshot({ path: info.outputPath("features-390.png"), fullPage: true, caret: "initial" });
+    expect((await page.goto("/site/khong-hop-le/tinh-nang"))?.status()).toBe(404);
+
+    const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState(),
+      baseURL: "http://console.solar.localhost:3002", extraHTTPHeaders: { "X-Forwarded-For": "192.0.2.45" } });
+    try {
+      const tab = await plain.newPage();
+      await tab.goto(path);
+      const form = tab.getByRole("form", { name: "Quyền trong CMS" });
+      await form.getByLabel("Xem thư viện", { exact: true }).check();
+      await form.getByRole("button", { name: "Lưu quyền" }).click();
+      await expect(tab.getByRole("main").getByRole("status")).toHaveText("Đã lưu quyền của site.");
+      expect(featureState().permissionPolicy).toEqual({ deny: ["media.view"] });
     } finally { await plain.close(); }
     expect(errors).toEqual([]);
   } finally { fixture("cleanup"); }

@@ -62,6 +62,14 @@ async function main() {
       await users.create({ name: "Bàn Giao", username: "e15_admin", role: "owner", status: "active", passwordHash: "unused" });
       await users.create({ name: "Trần Bình", email: "binh@demo.vn", role: "admin", status: "active", passwordHash: "unused", totpSecret: "unused" });
       for (const phone of ["0900000001", "0900000002"]) await users.create({ name: "Khách riêng tư", phone, role: "client", status: "active" });
+    } else if (action === "features") {
+      const name = `[DỮ LIỆU MẪU] Site ${id}`;
+      await db.tenant.create({ data: { id, slug: "e15-" + id, name, planId: "pro", status: "active", addons: ["press"],
+        featureOverrides: { dealer: { on: true, reason: "[DỮ LIỆU MẪU] Đã hết hạn", until: "2026-01-31T16:59:59.999Z" } } } });
+      await forTenant(db, id).site.create({ name, themeId: "t15", profile: { name } });
+    } else if (action === "featureState") {
+      process.stdout.write(JSON.stringify(await db.tenant.findUniqueOrThrow({ where: { id },
+        select: { featureOverrides: true, limitOverrides: true, permissionPolicy: true } })));
     } else if (action === "accountState") {
       process.stdout.write(JSON.stringify(await forTenant(db, id).siteUser.list({ where: { role: { not: "client" } }, orderBy: { createdAt: "asc" },
         select: { name: true, role: true, status: true, mustChangePassword: true } })));
