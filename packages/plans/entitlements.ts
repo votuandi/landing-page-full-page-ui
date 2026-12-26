@@ -23,21 +23,37 @@ export type EntitlementSubject = Readonly<{
 export type EntitlementContext = Readonly<{ disabled?: readonly string[]; now?: Date }>;
 
 // Invalid entries are skipped one by one: bad JSON never unlocks anything and never hides valid overrides.
-function override<T>(raw: unknown, key: string, schema: z.ZodType<T & { until?: string }>, now: Date): T | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+function override<T extends { until?: string }>(raw: unknown, key: string, schema: z.ZodType<T>, now?: Date): T | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.prototype.hasOwnProperty.call(raw, key)) return undefined;
   const parsed = schema.safeParse((raw as Record<string, unknown>)[key]);
-  if (!parsed.success || (parsed.data.until && Date.parse(parsed.data.until) <= now.getTime())) return undefined;
+  if (!parsed.success || (now && parsed.data.until && Date.parse(parsed.data.until) <= now.getTime())) return undefined;
   return parsed.data;
 }
+
+function validOverrides<K extends string, T extends { until?: string }>(raw: unknown, labels: Record<K, string>, schema: z.ZodType<T>) {
+  const result: Partial<Record<K, T>> = {};
+  for (const key of Object.keys(labels) as K[]) {
+    const entry = override(raw, key, schema);
+    if (entry) result[key] = entry;
+  }
+  return result;
+}
+export const validFeatureOverrides = (raw: unknown): FeatureOverrides => validOverrides(raw, featureLabels, featureOverrideSchema);
+export const validLimitOverrides = (raw: unknown): LimitOverrides => validOverrides(raw, limitLabels, limitOverrideSchema);
+
 const inTrial = (site: EntitlementSubject, now: Date) =>
   site.status === "trial" && now.getTime() < site.createdAt.getTime() + TRIAL_DAYS * 86_400_000;
+
+export function planGrant(site: EntitlementSubject, feature: Feature, now = new Date()): "plan" | "addon" | "trial" | undefined {
+  if (getPlan(site.planId)?.features.has(feature)) return "plan";
+  if (site.addons.includes(feature)) return "addon";
+  if (inTrial(site, now) && plans.premium.features.has(feature)) return "trial";
+}
 
 function resolve(site: EntitlementSubject, feature: Feature, ctx: EntitlementContext, now: Date): boolean {
   if (site.status === "suspended" || ctx.disabled?.includes(feature)) return false;
   const forced = override(site.featureOverrides, feature, featureOverrideSchema, now);
-  if (forced) return forced.on;
-  return Boolean(getPlan(site.planId)?.features.has(feature) || site.addons.includes(feature)
-    || (inTrial(site, now) && plans.premium.features.has(feature)));
+  return forced?.on ?? (planGrant(site, feature, now) !== undefined);
 }
 
 /** Kill switch → unexpired tenant override → plan + addons + trial; prerequisites must resolve too. */

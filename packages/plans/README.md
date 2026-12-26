@@ -34,6 +34,10 @@ trang hệ thống, liên hệ/chính sách, danh mục và từng detail Produc
 3. gói ∪ `addons` ∪ trial (`status = trial`, trong `TRIAL_DAYS = 14` ngày từ `Tenant.createdAt` → mọi feature Cao cấp).
 Prerequisite (`featureDependencies`) cũng phải qua `can`. Mục override sai schema bị bỏ qua từng mục, không mở khóa gì.
 
+`planGrant(site, feature, now)` cho biết nguồn theo thứ tự gói, addon, dùng thử, hoặc `undefined`.
+Console dùng nguồn này cho cột “Theo gói” và dùng `can` cho cột “Hiệu lực”.
+`validFeatureOverrides` và `validLimitOverrides` lọc từng mục trước khi sửa, giữ cả mục hợp lệ đã hết hạn.
+
 `limit(site, key)` = giới hạn gói + `Tenant.limitOverrides[key].add` còn hạn. `assertCan` ném `EntitlementError` 403;
 `assertWithinLimit(site, key, used, adding)` ném 413 với `mediaGb` (tính theo byte) và 403 với limit khác — thông báo tiếng Việt.
 Zod: `featureOverridesSchema`, `limitOverridesSchema` (UI chỉnh ở E15-S05/S06), `disabledFeaturesSchema`.
