@@ -64,11 +64,11 @@ test("không còn workflow trigger theo branch template cũ", () => {
   }
 });
 
-test("workspace.yml: admin chia theo test khi chạy toàn bộ, PR thường giữ nguyên bộ lọc", () => {
+test("workspace.yml: admin chia theo test khi chạy toàn bộ hoặc trọn file, PR lọc theo tên test giữ một job", () => {
   const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
   const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
   assert.match(admin, /fail-fast: false/);
-  assert.ok(admin.includes(`needs.changes.outputs.full == 'true' && '["1/4","2/4","3/4","4/4"]' || '[""]'`));
+  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/4","2/4","3/4","4/4"]' || '[""]'`));
   assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
   assert.ok(admin.includes('--project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
   assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));

@@ -171,6 +171,8 @@ export function manifestLinks(base, files) {
 }
 
 const TEST_TITLE = /^test\(\s*(["'`])((?:\\.|(?!\1).)*)\1/;
+// Git cắt phần ngữ cảnh của dòng @@ ở 80 byte: tên dài mất nháy đóng, có thể đứt giữa ký tự (U+FFFD) hoặc giữa cặp `\x`.
+const CUT_TITLE = /^test\(\s*["'`](.{16,}?)[\uFFFD\\]*$/;
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** `git diff -U0` của spec → { file: { titles, whole } }: test nào bị thêm/sửa; whole khi đổi ngoài thân test (hook, helper). */
 function changedTests(diff) {
@@ -180,7 +182,7 @@ function changedTests(diff) {
     const header = /^diff --git a\/\S+ b\/(\S+)/.exec(line);
     if (header) { file = result[header[1]] = { titles: new Set(), whole: false }; continue; }
     const hunk = /^@@ [^@]+ @@ ?(.*)$/.exec(line);
-    if (hunk) { current = TEST_TITLE.exec(hunk[1])?.[2]; continue; }
+    if (hunk) { current = (TEST_TITLE.exec(hunk[1]) ?? CUT_TITLE.exec(hunk[1]))?.at(-1); continue; }
     if (!file || !/^[+-]/.test(line) || /^(\+\+\+|---) /.test(line)) continue;
     const code = line.slice(1);
     // Dòng trống và import không thuộc test nào; spec chạy theo test dùng chúng.

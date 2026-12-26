@@ -7,6 +7,8 @@ const messages = {
   duplicate: "Subdomain đã được sử dụng hoặc đang chuyển hướng cho một site khác.",
   unchanged: "Subdomain mới trùng với subdomain hiện tại.",
   plan: "Kiểm tra lại gói, tính năng thêm và ngày hết hạn.",
+  override: "Kiểm tra lại lý do (bắt buộc, tối đa 500 ký tự), mức cộng thêm và ngày hết hạn từ hôm nay trở đi.",
+  permission: "Danh sách quyền không hợp lệ. Hãy tải lại trang.",
   profile: "Kiểm tra lại tên công ty, người liên hệ, email, số điện thoại và mã số thuế.",
   hasSites: "Customer vẫn còn site. Hãy gỡ hoặc chuyển hết site trước khi xóa.",
   account: "Kiểm tra lại họ tên, email hoặc số điện thoại Việt Nam và vai trò.",

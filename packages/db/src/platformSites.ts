@@ -16,7 +16,7 @@ type Filters = { actorId: string; q?: string; plan?: string; status?: TenantStat
 
 const columns = {
   id: true, name: true, slug: true, status: true, planId: true, addons: true, planExpiresAt: true, createdAt: true, updatedAt: true,
-  featureOverrides: true, limitOverrides: true,
+  featureOverrides: true, limitOverrides: true, permissionPolicy: true,
   customer: { select: { id: true, name: true } },
   sites: { select: { id: true, themeId: true } },
   domains: { where: { isPrimary: true }, select: { hostname: true, status: true, sslProvider: true }, take: 1 },

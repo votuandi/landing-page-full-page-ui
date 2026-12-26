@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { pageHref, vnTime } from "@/lib/siteForm";
 
 const done: Record<string, string> = {
+  feature: "Đã lưu tính năng của site.", limit: "Đã lưu giới hạn của site.", permission: "Đã lưu quyền của site.",
   customer: "Đã lưu customer.", removed: "Đã xóa customer.", assigned: "Đã cập nhật customer của site.",
   plan: "Đã lưu gói dịch vụ.", suspended: "Đã tạm ngưng site.", active: "Đã kích hoạt lại site.", renamed: "Đã đổi subdomain.",
 };
@@ -32,7 +33,7 @@ export function Pagination({ path, filters, page, pages }: { path: string; filte
 }
 
 const actions: Record<string, string> = {
-  "tenant.plan.change": "Đổi gói, hạn hoặc trạng thái", "tenant.customer.change": "Đổi customer của site", "tenant.suspend.expired": "Tự tạm ngưng vì quá hạn",
+  "tenant.plan.change": "Đổi gói, tính năng, quyền hoặc trạng thái", "tenant.customer.change": "Đổi customer của site", "tenant.suspend.expired": "Tự tạm ngưng vì quá hạn",
   "tenant.renewal.reminded": "Nhắc gia hạn", "site.subdomain.change": "Đổi subdomain", "site.subdomain.expired": "Gỡ subdomain cũ hết hạn chuyển hướng",
   "customer.create": "Tạo customer", "customer.update": "Sửa customer", "customer.delete": "Xóa customer",
   "domain.add": "Thêm tên miền", "domain.check": "Yêu cầu kiểm tra tên miền", "domain.primary": "Đổi tên miền chính", "domain.remove": "Gỡ tên miền",

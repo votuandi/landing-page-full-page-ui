@@ -260,7 +260,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '["1/4","2/4","3/4","4/4"]' || '[""]') }}
+        # A whole spec file does not fit one runner: 45 min timeouts and ~0.2 GB free RAM on PR #108 (E15-S05).
+        shard: ${{ fromJSON((needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/4","2/4","3/4","4/4"]' || '[""]') }}
     services:
       redis:
         image: redis:7-alpine

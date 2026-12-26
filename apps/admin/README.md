@@ -234,4 +234,4 @@ Xem [vận hành email](../../infra/mail/README.md) để cấu hình và kiểm
 
 ## Tên miền riêng (E9-S01)
 
-Vào `/ten-mien` để xem tên miền nền tảng, tên miền riêng, trạng thái và hướng dẫn DNS. Chủ site và quản trị viên có `domains.view`. Thu hồi `domains.manage` vẫn cho phép xem nhưng chặn thêm tên miền và yêu cầu kiểm tra. Chỉ console được đổi tên miền chính. Cấu hình `DOMAIN_PROVIDER` và `VPS_IP` giống [console](../console/README.md). Tên miền do khách hàng đứng tên.
+Vào `/ten-mien` để xem tên miền nền tảng, tên miền riêng, trạng thái và hướng dẫn DNS. Thu hồi `domains.manage` ẩn mục **Tên miền** và chặn thêm tên miền hoặc yêu cầu kiểm tra từ request kế tiếp, kể cả với chủ site đang đăng nhập. Người còn `domains.view` vẫn mở được đường dẫn trực tiếp ở chế độ chỉ đọc. Tắt cả hai quyền để chặn cả xem và quản lý. Chỉ console được đổi tên miền chính. Cấu hình `DOMAIN_PROVIDER` và `VPS_IP` giống [console](../console/README.md). Tên miền do khách hàng đứng tên.

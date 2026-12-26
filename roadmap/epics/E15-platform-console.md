@@ -100,9 +100,9 @@ hoặc giữ lại quyền tự quản (vd. tên miền do đội vận hành qu
     (`permissionPolicy.deny`). Chỉ hạ quyền, không nâng quyền.
   - Lưu → `AuditLog` + Outbox invalidate `tenant:<id>` (E6-S03); CMS site đọc lại quyền ở request kế tiếp.
 - **AC**:
-  - [ ] Bật `shorts` cho site gói Nâng cao kèm hạn → section `shorts` render; quá hạn → tự tắt, không cần thao tác.
-  - [ ] Tắt `calculator` cho site gói Cao cấp → section biến mất sau revalidate ≤ 60 s, API tương ứng trả 403, dữ liệu giữ nguyên.
-  - [ ] Deny `domains.manage` → owner của site không thấy menu Tên miền và API trả 403.
+  - [x] Bật `shorts` cho site gói Nâng cao kèm hạn → section `shorts` render; quá hạn → tự tắt, không cần thao tác. `consoleOverrides.int.test.ts` "AC1", `console.spec.ts` "E15-S05".
+  - [x] Tắt `calculator` cho site gói Cao cấp → section biến mất sau revalidate ≤ 60 s, API tương ứng trả 403, dữ liệu giữ nguyên. `consoleOverrides.int.test.ts` "AC2".
+  - [x] Deny `domains.manage` → owner của site không thấy menu Tên miền và API trả 403. `consolePermissions.int.test.ts` "AC3", `admin.spec.ts` "E9-S01". Mở thẳng `/ten-mien` vẫn chỉ đọc nhờ `domains.view`.
 - Phụ thuộc: S02, E6-S02, E6-S03 · Agent: Codex · Cỡ: M
 
 ### E15-S06 · Tính năng & cấu hình toàn nền tảng

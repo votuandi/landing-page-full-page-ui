@@ -1,7 +1,7 @@
 import { AdminShell } from "@solar/ui";
 import { logout } from "./actions";
 
-export const upcoming = ["Tính năng & quyền", "Cấu hình nền tảng", "Thống kê"];
+export const upcoming = ["Cấu hình nền tảng", "Thống kê"];
 const pages = [
   { href: "/customer", label: "Customer" }, { href: "/site", label: "Site" }, { href: "/ten-mien", label: "Tên miền" }, { href: "/nhat-ky", label: "Nhật ký" },
 ] as const;

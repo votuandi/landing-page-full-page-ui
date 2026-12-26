@@ -43,7 +43,9 @@ test("danh sách đủ cột, không lẫn tenant, tìm và lọc", { skip }, as
   const b = await site("beta_x", { status: "trial", domain: false });
   const customer = await db.customer.create({ data: { name: `Cty ${tag}`, contactName: "A" } });
   customerIds.push(customer.id);
-  await db.tenant.update({ where: { id: a.id }, data: { customerId: customer.id } });
+  const permissionPolicy = { deny: ["domains.manage"] };
+  await db.tenant.update({ where: { id: a.id }, data: { customerId: customer.id, permissionPolicy } });
+  assert.deepEqual((await sites.get({ actorId, tenantId: a.id }))?.permissionPolicy, permissionPolicy);
   const media = (tenantId: string, size: number, status: "ready" | "failed") => ({ tenantId, key: `tenants/${tenantId}/${randomUUID()}`, mime: "image/png", size, status, driver: "local" as const });
   await db.media.createMany({ data: [media(a.id, 2_000_000_000, "ready"), media(a.id, 2_000_000_000, "ready"), media(a.id, 5, "failed")] });
   const now = new Date("2026-12-31T18:00:00Z"); // 01:00 on 1 January in Vietnam.
@@ -60,7 +62,7 @@ test("danh sách đủ cột, không lẫn tenant, tìm và lọc", { skip }, as
     id: a.id, siteId: a.siteId, name: `alpha ${tag}`, slug: a.slug, themeId: "t12", status: "active", planId: "pro", addons: ["shorts"],
     planExpiresAt: new Date("2040-01-15T16:59:59.999Z"), customer: { id: customer.id, name: customer.name },
     domain: { hostname: `${a.slug}.${platformDomain}`, status: "active", sslProvider: "caddy" },
-    featureOverrides: {}, limitOverrides: {}, updatedAt: null, createdAt: null,
+    featureOverrides: {}, limitOverrides: {}, permissionPolicy, updatedAt: null, createdAt: null,
     mediaBytes: 4_000_000_000, leads: 1, publishedAt: new Date("2026-12-01T00:00:00Z"),
   });
   assert.deepEqual([second!.id, second!.domain, second!.customer, second!.mediaBytes, second!.leads, second!.publishedAt], [b.id, null, null, 0, 0, null]);

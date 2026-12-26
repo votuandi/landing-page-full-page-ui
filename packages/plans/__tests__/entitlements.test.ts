@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { planGrant, validFeatureOverrides, validLimitOverrides } from "../index";
 import { assertCan, assertWithinLimit, can, canUse, EntitlementError, featureOverridesSchema, disabledFeaturesSchema, limit, TRIAL_DAYS, type EntitlementSubject } from "../index";
 
 const now = new Date("2026-10-15T00:00:00Z");
@@ -57,4 +58,23 @@ test("override schemas validate admin input; disabled list drops unknown names",
   assert.equal(featureOverridesSchema.safeParse({ unknown: { on: true, reason: "ok" } }).success, false);
   assert.equal(featureOverridesSchema.safeParse({ shorts: { on: true, reason: " " } }).success, false);
   assert.deepEqual(disabledFeaturesSchema.parse(["shorts", "nope"]), ["shorts"]);
+});
+
+test("planGrant: nguồn trước override, ưu tiên gói rồi addon rồi trial", () => {
+  const trial = site({ status: "trial", createdAt: now });
+  assert.equal(planGrant(site({ featureOverrides: { shorts: { on: true, reason: "tặng" } } }), "shorts", now), undefined);
+  assert.equal(planGrant({ ...trial, addons: ["calculator"] }, "calculator", now), "plan");
+  assert.equal(planGrant({ ...trial, addons: ["shorts"] }, "shorts", now), "addon");
+  assert.equal(planGrant(trial, "shorts", now), "trial");
+  assert.equal(planGrant(trial, "shorts", new Date(later)), undefined);
+});
+
+test("validOverrides: chỉ giữ mục đúng schema, kể cả đã hết hạn", () => {
+  const shorts = { on: false, reason: "cũ", until: earlier }, users = { add: 2, reason: "thêm" };
+  assert.deepEqual(validFeatureOverrides({ shorts, other: shorts, catalog: { on: true } }), { shorts });
+  assert.deepEqual(validLimitOverrides({ users, extra: users, pages: { ...users, add: -1 } }), { users });
+  for (const raw of [null, 1, [], "x"]) {
+    assert.deepEqual(validFeatureOverrides(raw), {});
+    assert.deepEqual(validLimitOverrides(raw), {});
+  }
 });
