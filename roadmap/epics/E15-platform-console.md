@@ -73,7 +73,7 @@ quyền vận hành khỏi tài khoản của khách.
   - [x] Danh sách 500 site tải ≤ 1 s (phân trang phía server). `platformSites.int.test.ts` "500 site".
 - Phụ thuộc: S02, E6-S03 · Agent: Codex · Cỡ: M
 
-### E15-S04 · Quản lý tài khoản site admin từ console
+### E15-S04 · Quản lý tài khoản site admin từ console ✅ · PR [#107](https://github.com/votuandi/landing-page-full-page-ui/pull/107) · CI [Workspace](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/51920216491)
 **Là** super admin, **tôi muốn** tạo và hỗ trợ tài khoản quản trị của từng site, **để** bàn giao site và xử lý khi khách quên mật khẩu.
 - **Chi tiết**:
   - Theo từng site: danh sách `SiteUser` nhân viên (vai trò, trạng thái, đăng nhập gần nhất, 2FA). Tài khoản `client` chỉ
