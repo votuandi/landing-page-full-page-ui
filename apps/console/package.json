@@ -17,6 +17,7 @@
     "@solar/cms-ui": "workspace:*",
     "@solar/db": "workspace:*",
     "@solar/plans": "workspace:*",
+    "@solar/platform": "workspace:*",
     "@solar/core": "workspace:*",
     "@solar/ui": "workspace:*",
     "@solar/tokens": "workspace:*",

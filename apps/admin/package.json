@@ -22,6 +22,7 @@
     "@solar/storage": "workspace:*",
     "@solar/core": "workspace:*",
     "@solar/plans": "workspace:*",
+    "@solar/platform": "workspace:*",
     "@solar/presets": "workspace:*",
     "@solar/ui": "workspace:*",
     "@solar/sections": "workspace:*",
