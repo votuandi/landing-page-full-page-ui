@@ -47,3 +47,14 @@ Trang Tên miền ước tính phí Cloudflare theo số ID hostname riêng bi�
 Đổi subdomain có tác dụng với trang công khai và CMS trong tối đa 60 giây. Địa chỉ cũ chuyển hướng 308 về tên miền chính thêm 90 ngày, sau đó worker gỡ và subdomain cũ dùng lại được. Địa chỉ CMS cũ ngừng ngay, nên link mời hoặc đặt lại mật khẩu đã gửi phải gửi lại.
 
 **Nhật ký** lọc theo site, người thực hiện, tiền tố hành động và ngày theo giờ Việt Nam. Lượt xem dữ liệu cũng được ghi nhưng mặc định ẩn. Nhật ký customer chỉ ghi tên trường đã đổi, không ghi thông tin liên hệ. Trong môi trường dev, đặt `TENANT_PUBLIC_PORT` để nút **Mở site** trỏ đúng cổng web.
+
+## Tài khoản của site (E15-S04)
+
+Mở site rồi chọn tab **Tài khoản**. Trang liệt kê nhân viên của site; khách hàng cuối chỉ hiện số lượng. Tạo chủ sở hữu hoặc quản trị viên bằng email hoặc số điện thoại. Email nhận thư mời, số điện thoại cho một link mời dùng một lần, hiệu lực 72 giờ. Tên đăng nhập chỉ cần khác nhau trong cùng site. Số tài khoản vẫn tính theo gói.
+
+- **Buộc đặt lại mật khẩu** làm mật khẩu và mọi phiên hết hiệu lực ngay. Email đã xác minh nhận link 1 giờ; tài khoản khác hiện link 24 giờ để gửi riêng.
+- **Tạo mật khẩu tạm** dùng khi bàn giao hoặc tài khoản không có email. Mật khẩu hiện một lần, hết hạn sau 7 ngày và phải đổi khi đăng nhập. Tải lại trang là mất, khi đó hãy tạo mật khẩu khác.
+- **Gỡ 2FA** dùng khi khách mất điện thoại. Hãy xác nhận danh tính trước khi gỡ.
+- **Chuyển quyền chủ sở hữu** nằm ở dòng của chủ sở hữu, người nhận phải đang hoạt động. Console không cho khóa chủ sở hữu đang hoạt động cuối cùng.
+
+Console không xem được mật khẩu của khách. Link và mật khẩu tạm không ghi vào nhật ký. Khi dev, đặt `ADMIN_PUBLIC_PORT` để link trỏ đúng cổng CMS.

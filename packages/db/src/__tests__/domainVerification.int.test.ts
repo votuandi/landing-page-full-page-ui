@@ -86,3 +86,37 @@ test("Caddy grants only current assignments and drops stale job results", { skip
     assert.equal(await db.auditLog.count({ where: { tenantId: other, action: "domain.allow" } }), 0);
   });
 });
+
+test("scan skips a tenant deleted while it runs and still returns the others", { skip: !process.env.DATABASE_URL }, async t => {
+  const db = createPlatformDb({ pool: 2 }), kept = randomUUID(), deleted = randomUUID();
+  t.after(async () => {
+    await db.tenant.deleteMany({ where: { id: { in: [kept, deleted] } } });
+    await db.$disconnect();
+  });
+  for (const id of [kept, deleted]) {
+    await db.tenant.create({ data: { id, slug: id, name: "[DỮ LIỆU MẪU]", planId: "basic", status: "active" } });
+    await db.site.create({ data: { id, tenantId: id, name: "[DỮ LIỆU MẪU]", themeId: "t15" } });
+    await db.domain.create({ data: { tenantId: id, siteId: id, hostname: id + ".vn", verificationToken: randomUUID() } });
+  }
+  const repo = forPlatform(db).domains.verification("solar.vn");
+  let scan!: ReturnType<typeof repo.scan>;
+  await tenantTransaction(db, deleted, async tx => {
+    const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+    await tx.tenant.delete({ where: { id: deleted } });
+    // The scan still sees the tenant, then waits for this transaction before writing its audit row.
+    scan = repo.scan();
+    scan.catch(() => undefined);
+    for (let attempt = 0; attempt < 100; attempt++) {
+      await tx.$queryRaw`SELECT pg_catalog.pg_stat_clear_snapshot()::text`;
+      const [result] = await tx.$queryRaw<{ blocked: boolean }[]>`SELECT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_stat_activity a WHERE ${pid} = ANY(pg_catalog.pg_blocking_pids(a.pid))) AS blocked`;
+      if (result.blocked) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.fail("scan did not reach the deleted tenant");
+  });
+  const hosts = (await scan).rows.map(row => row.hostname);
+  assert.ok(hosts.includes(kept + ".vn"));
+  assert.ok(!hosts.includes(deleted + ".vn"));
+  assert.equal(await db.auditLog.count({ where: { tenantId: kept, action: "domain.scan" } }), 1);
+});

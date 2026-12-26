@@ -4,13 +4,14 @@ import { notFound } from "next/navigation";
 import { actorEmail } from "@/lib/actor";
 import { getRuntime } from "@/lib/runtime";
 import { requireSession } from "@/lib/session";
-import { publicUrl, text, vnDay, type Query } from "@/lib/siteForm";
+import { text, vnDay, type Query } from "@/lib/siteForm";
 import { AuditList, Notice, Select } from "../../parts";
 import { Shell } from "../../shell";
 import { config } from "../../ten-mien/config";
 import { assignCustomer, renameSite, savePlan, setStatus } from "../actions";
 import { PlanLine, SiteFacts } from "../facts";
 import { Submit } from "../../submit";
+import { SiteHeader } from "./header";
 
 export default async function SiteDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const { session } = await requireSession();
@@ -23,26 +24,11 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
     showLog ? repo.audit.list({ actorId, tenantId: site.id, cursor: text(query.cursor) }) : null,
     showLog ? [] : repo.customers.options(actorId),
   ]);
-  const tab = (label: string, href: string, current: boolean) => <Link href={href} aria-current={current ? "page" : undefined}
-    className={`inline-flex min-h-11 items-center border-b-2 text-sm font-semibold no-underline ${current ? "border-primary text-primary" : "border-transparent text-fg-muted hover:text-fg"}`}>{label}</Link>;
   // Remount after every result: forms pick up saved values and confirmations close.
   const version = [site.updatedAt.getTime(), query.ok, query.loi].join();
 
   return <Shell current="Site" email={email}>
-    <Link href="/site" className="quiet">← Danh sách site</Link>
-    <h1 className="mb-1 break-words">{site.name}</h1>
-    <p className="break-all text-sm text-fg-muted" translate="no">{site.domain?.hostname ?? "Chưa có tên miền chính"}</p>
-    <div className="my-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-      {site.domain && <a className="quiet" href={publicUrl(site.domain.hostname)} target="_blank" rel="noopener noreferrer">Mở site</a>}
-      <Link className="quiet" href={"/ten-mien?site=" + site.siteId}>Quản lý tên miền</Link>
-      <span className="flex flex-wrap items-center gap-x-3">
-        <button type="button" disabled aria-describedby="ghost-note" className="quiet cursor-not-allowed text-fg-muted hover:no-underline">Ghost vào CMS</button>
-        <span id="ghost-note" className="text-sm text-fg-muted">Chưa hỗ trợ</span>
-      </span>
-    </div>
-    <nav aria-label="Mục của site" className="mb-6 flex gap-6 border-b border-line/15">
-      {tab("Thông tin", path, !showLog)}{tab("Nhật ký", path + "?tab=nhat-ky", showLog)}
-    </nav>
+    <SiteHeader site={site} current={showLog ? "Nhật ký" : "Thông tin"} />
     <Notice {...query} />
     {log ? <>
       <AuditList {...log} path={path} filters={{ tab: "nhat-ky", cursor: text(query.cursor) }} />
