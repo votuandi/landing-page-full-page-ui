@@ -27,7 +27,8 @@ test("round-trip: mở nhóm, giữ khóa và tên lạ, ghi deny theo thứ t�
   const owner = { role: "owner", audience: "admin" } as const;
   assert.deepEqual(effectivePermissions({ ...owner, policy: saved }), effectivePermissions({ ...owner, policy }));
   assert.deepEqual(denyPermissions(policy, []), { future: policy.future, deny: ["future.read"] });
-  assert.deepEqual(denyPermissions("invalid", []), { deny: [] });
+  // Nothing denied writes no key, so saving an untouched form is not a change.
+  for (const empty of ["invalid", {}, { deny: ["media.view"] }]) assert.deepEqual(denyPermissions(empty, []), {});
 });
 
 test("site.backup is owner-only", () => {

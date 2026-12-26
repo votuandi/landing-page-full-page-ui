@@ -66,10 +66,11 @@ export function deniedPermissions(policy: unknown): ReadonlySet<Permission> {
 
 const policySchema = z.record(z.string(), z.json());
 export function denyPermissions(policy: unknown, denied: Iterable<Permission>) {
-  const parsed = policySchema.safeParse(policy);
+  const { deny: _, ...rest } = policySchema.safeParse(policy).data ?? {};
   const unknown = denyList(policy).filter(name => name !== "account.security" && !isPermission(name));
   const selected = new Set(denied);
-  return { ...parsed.data, deny: [...unknown, ...PERMISSIONS.filter(p => selected.has(p))] };
+  const deny = [...unknown, ...PERMISSIONS.filter(p => selected.has(p))];
+  return deny.length ? { ...rest, deny } : rest;
 }
 
 export function effectivePermissions({ role, kind = "user", audience, policy }: { role: Role; kind?: SessionKind; audience: Audience; policy?: unknown }): ReadonlySet<Permission> {

@@ -66,8 +66,9 @@ function Row({ target, label, plan, override, effective, entry, now, site, child
         <input type="hidden" name="version" value={site.updatedAt.getTime()} />
         <input type="hidden" name="key" value={key} />
         {children}
-        <label className="field min-w-0">Hết hạn<input type="date" name="until" max="9999-12-31" defaultValue={vnDay(date)} /></label>
-        <label className="field min-w-0 sm:col-span-2">Lý do<input name="reason" maxLength={500} autoComplete="off" defaultValue={entry?.reason} /></label>
+        <label className="field min-w-0">Hết hạn<input type="date" name="until" max="9999-12-31" defaultValue={date && date > now ? vnDay(date) : ""} /></label>
+        <label className="field min-w-0 sm:col-span-2">Lý do<input name="reason" maxLength={500} autoComplete="off" /></label>
+        {entry && <p className="break-words text-sm text-fg-muted sm:col-span-2">Lý do hiện tại: {entry.reason}</p>}
         <Submit className="justify-self-start">{feature ? "Lưu tính năng" : "Lưu giới hạn"}</Submit>
       </form>
     </details>

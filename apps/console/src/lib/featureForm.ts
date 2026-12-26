@@ -1,6 +1,6 @@
 import { isPermission, type Permission } from "@solar/auth";
 import {
-  can, featureDependencies, featureLabels, isFeature, limitLabels, validFeatureOverrides, validLimitOverrides,
+  can, featureDependencies, featureLabels, isFeature, limitLabels, planGrant, validFeatureOverrides, validLimitOverrides,
   type EntitlementSubject, type Feature, type LimitKey,
 } from "@solar/plans";
 import { expiryDate, vnDay } from "./siteForm.ts";
@@ -63,6 +63,9 @@ export function effective(site: EntitlementSubject, feature: Feature, disabled: 
   const ctx = { disabled, now }, on = can(site, feature, ctx);
   if (site.status === "suspended") return { on, note: "Site tạm ngưng" };
   if (disabled.includes(feature)) return { on, note: "Tắt toàn nền tảng" };
+  const entry = validFeatureOverrides(site.featureOverrides)[feature];
+  const live = entry && !(entry.until && Date.parse(entry.until) <= now.getTime());
+  if (!(live ? entry.on : planGrant(site, feature, now))) return { on };
   const missing = featureDependencies[feature]?.find(dep => !can(site, dep, ctx));
   return missing ? { on, note: "Cần bật " + featureLabels[missing] } : { on };
 }

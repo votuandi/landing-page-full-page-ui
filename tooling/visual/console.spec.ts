@@ -611,6 +611,13 @@ test("E15-S05 tính năng, giới hạn và quyền", async ({ page }, info) => 
       await expect(cell(page, '[data-feature="shorts"]', "effective")).toContainText("Đang bật");
       await expect(cell(page, '[data-feature="shorts"]', "until")).toContainText("31/01/2099");
       expect(featureState().featureOverrides.shorts).toEqual({ on: true, until: "2099-01-31T16:59:59.999Z", reason: "Tặng dùng thử" });
+      // The old reason is shown, not prefilled: the next change must not be logged under it.
+      const saved = await edit(page, '[data-feature="shorts"]');
+      await expect(saved).toContainText("Lý do hiện tại: Tặng dùng thử");
+      await expect(saved.getByLabel("Lý do", { exact: true })).toHaveValue("");
+      await expect(saved.getByLabel("Hết hạn")).toHaveValue("2099-01-31");
+      const expired = await edit(page, '[data-feature="dealer"]');
+      await expect(expired.getByLabel("Hết hạn")).toHaveValue("");
     });
 
     await test.step("bật giỏ báo giá khi thiếu danh mục sản phẩm báo rõ vì sao chưa chạy", async () => {
