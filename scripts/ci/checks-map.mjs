@@ -220,8 +220,8 @@ const BROWSER_SHARDS = { console: 1, tenant: 4, turnstile: 1, preview: 1, produc
 /** Phạm vi từ e2eScope → `strategy.matrix.include` của job `browser`; lọc theo tên test thì không chia shard. */
 export function browserMatrix(scope) {
   return scope.flatMap(({ name, mode, grep = "", files = [] }) => {
-    const suite = name.replace(/^e2e:/, ""), total = mode === "grep" ? 1 : BROWSER_SHARDS[suite];
-    if (!total || mode === "none") return [];
+    const suite = name.replace(/^e2e:/, ""), shards = BROWSER_SHARDS[suite], total = mode === "grep" ? 1 : shards;
+    if (!shards || mode === "none") return [];
     return Array.from({ length: total }, (_, i) => ({ suite, shard: total > 1 ? `${i + 1}/${total}` : "", grep, files: files.join(" ") }));
   });
 }

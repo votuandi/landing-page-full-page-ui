@@ -293,7 +293,7 @@ test("browserMatrix: mỗi bộ e2e một job, tenant chia shard khi chạy tr�
   assert.deepEqual(full.map(({ suite, shard }) => suite + shard).sort(),
     ["console", "preview", "production", "tenant1/4", "tenant2/4", "tenant3/4", "tenant4/4", "turnstile"]);
   assert.deepEqual(browserMatrix([{ name: "e2e:tenant", mode: "grep", grep: "a|b" }, { name: "e2e:console", mode: "files", files: ["x.spec.ts"] },
-    { name: "e2e:preview", mode: "none" }, { name: "e2e:admin", mode: "full" }]),
+    { name: "e2e:preview", mode: "none" }, { name: "e2e:admin", mode: "full" }, { name: "e2e:admin", mode: "grep", grep: "x" }]),
   [{ suite: "tenant", shard: "", grep: "a|b", files: "" }, { suite: "console", shard: "", grep: "", files: "x.spec.ts" }]);
   // Bộ e2e mới phải có job: khai báo trong BROWSER_SHARDS hoặc thêm vào danh sách có job riêng ở đây.
   const own = ["e2e:admin", "e2e:journey", "e2e:sections"], covered = new Set([...own, ...full.map(({ suite }) => "e2e:" + suite)]);
