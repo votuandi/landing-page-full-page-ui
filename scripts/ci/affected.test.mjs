@@ -68,21 +68,35 @@ test("workspace.yml: admin chia theo test khi chạy toàn bộ hoặc trọn fi
   const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
   const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
   assert.match(admin, /fail-fast: false/);
-  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/4","2/4","3/4","4/4"]' || '[""]'`));
+  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]' || '[""]'`));
   assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
   assert.ok(admin.includes('--project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
   assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));
 });
 
-test("regression sau merge gọi đủ workflow tại cùng commit và chạy cả compare", () => {
+test("ngân sách CI: job tối đa 20 phút, push mới trên PR hủy lượt cũ, commit tài liệu không chạy lại CI", () => {
+  for (const file of ["workspace", "visual", "images"]) {
+    const yml = readFileSync(join(workflows, file + ".yml"), "utf8");
+    for (const [, minutes] of yml.matchAll(/timeout-minutes: (\d+)/g)) assert.ok(Number(minutes) <= 20, `${file}: ${minutes} phút`);
+    // Nhóm rơi về run_id: push lên base và regression không hủy lẫn nhau.
+    assert.ok(yml.includes(`group: ${file}-\${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: true`), file);
+  }
+  for (const file of ["workspace", "images"]) {
+    assert.match(readFileSync(join(workflows, file + ".yml"), "utf8"), /push:\n(?: .*\n)*? +paths-ignore: \['roadmap\/epics\/\*\*'/, file);
+  }
+});
+
+test("regression sau merge gọi đủ workflow tại cùng commit và chạy cả pages", () => {
   const job = readFileSync(join(workflows, "regression.yml"), "utf8");
   assert.match(job, /roadmap\/story-history.json/);
-  for (const file of ["workspace", "visual", "thumbnails"]) {
+  for (const file of ["workspace", "visual"]) {
     assert.ok(job.includes(`uses: ./.github/workflows/${file}.yml`));
     const workflow = readFileSync(join(workflows, file + ".yml"), "utf8");
     assert.match(workflow, /workflow_call:/);
     assert.match(workflow, /FULL: .*inputs.periodic/);
-    if (file === "visual") assert.match(workflow, /compare:\s+needs: changes\s+if: .*inputs.periodic/);
+    // Không so ảnh màn hình (quyết định người dùng 26/12/2026).
+    if (file === "visual") assert.doesNotMatch(workflow, /baseline|--update-snapshots/);
+    if (file === "visual") assert.match(workflow, /\n  pages:\n/);
   }
 });
 

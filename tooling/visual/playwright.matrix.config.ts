@@ -8,7 +8,6 @@ export default defineConfig({
   ...config,
   testMatch: ["matrix.spec.ts", "matrix-setup.spec.ts"],
   fullyParallel: true,
-  updateSnapshots: "none",
   projects: [
     { name: "matrix-setup", testMatch: "matrix-setup.spec.ts" },
     ...config.projects!.map((project) => ({ ...project, name: `matrix-${project.name}`,

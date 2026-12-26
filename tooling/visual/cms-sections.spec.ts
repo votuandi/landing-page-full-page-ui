@@ -25,7 +25,6 @@ for (const width of [390, 1440]) for (const colorScheme of ["light", "dark"] as 
     expect(await page.evaluate(() => { const s = getComputedStyle(document.activeElement!); return s.outlineStyle !== "none" || s.boxShadow !== "none"; })).toBe(true);
     expect(errors).toEqual([]);
     const folder = resolve(__dirname, "../../.agent-runs/E7-S13/screenshots"); await mkdir(folder, { recursive: true });
-    await page.screenshot({ path: resolve(folder, `${width}-${colorScheme}.png`), fullPage: true });
     const locked = page.locator('[data-section-id="shorts"]');
     await expect(locked).toContainText("Khóa theo gói");
     await expect(locked.locator('select,a,[role="switch"]')).toHaveCount(0);
@@ -36,7 +35,6 @@ for (const width of [390, 1440]) for (const colorScheme of ["light", "dark"] as 
     await expect(dialog.getByRole("textbox")).toBeFocused();
     expect((await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    await page.screenshot({ path: resolve(folder, `${width}-${colorScheme}-upgrade.png`), fullPage: true });
     await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(upgrade).toBeFocused();
     await upgrade.click(); await dialog.getByRole("textbox").fill("Tư vấn gói phù hợp");
     await dialog.getByRole("button", { name: "Gửi yêu cầu", exact: true }).click();
@@ -82,7 +80,7 @@ test("legacy overflow disables saving and no-JS content stays visible", async ({
   finally { await context.close(); }
 });
 
-for (const theme of ["t03", "t12", "t15"]) test(`radio keyboard and thumbnail gallery: ${theme}`, async ({ page }, info) => {
+for (const theme of ["t03", "t12", "t15"]) test(`radio keyboard and thumbnail gallery: ${theme}`, async ({ page }) => {
   for (const width of [390, 1440]) for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize({ width, height: 900 }); await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await page.addInitScript(scheme => localStorage.setItem("t15-theme", scheme), colorScheme);
@@ -95,6 +93,5 @@ for (const theme of ["t03", "t12", "t15"]) test(`radio keyboard and thumbnail ga
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
     await expect(group.locator("img").first()).toBeVisible();
-    await page.screenshot({ path: info.outputPath(`${theme}-${width}-${colorScheme}.png`), fullPage: true });
   }
 });

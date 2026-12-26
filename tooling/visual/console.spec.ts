@@ -41,7 +41,7 @@ test("console: CIDR, noindex, nonce và mật khẩu SiteUser bị từ chối",
   await expect(page).toHaveURL(/\/dang-nhap$/);
 });
 
-test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản lý tài khoản", async ({ page, context }, info) => {
+test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản lý tài khoản", async ({ page, context }) => {
   fixture("create");
   try {
     await login(page, email, password);
@@ -61,7 +61,6 @@ test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản l
     for (const name of ["Tổng quan", "Customer", "Site", "Cấu hình nền tảng", "Thống kê", "Nhật ký", "Super admin"]) {
       await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     }
-    await page.screenshot({ path: info.outputPath("overview.png") });
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     await expect(page).toHaveURL(/\/dang-nhap$/);
     await login(page, email, password, first);
@@ -84,7 +83,6 @@ test("console: phiên chờ, bắt buộc TOTP, chống phát lại và quản l
     await expect(row).toContainText(/đã khóa/i);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await page.screenshot({ path: info.outputPath("mobile.png"), fullPage: true });
   } finally { fixture("cleanup"); }
 });
 
@@ -171,7 +169,7 @@ async function openDomains(page: Page, site: string) {
   await page.getByRole("button", { name: "Xem tên miền" }).click();
 }
 
-test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính khi active", async ({ page }, info) => {
+test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính khi active", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", error => errors.push(error));
   page.on("console", message => {
@@ -207,17 +205,15 @@ test("E9-S01 console thêm cặp, yêu cầu kiểm tra và chỉ chọn chính 
     await expect(www).toContainText("Lỗi");
     await apex.locator("summary").click();
     await expect(apex.getByText("Tenten", { exact: true })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("domains.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await page.screenshot({ path: info.outputPath("domains-mobile.png"), fullPage: true });
     await primary.click();
     await expect(page).toHaveURL(/ok=primary$/);
     expect(errors).toEqual([]);
   } finally { fixture("cleanup"); }
 });
 
-test("console: Gỡ cặp Cloudflare và xem chi phí", async ({ page }, info) => {
+test("console: Gỡ cặp Cloudflare và xem chi phí", async ({ page }) => {
   fixture("create");
   try {
     const site = fixture("cloudflare");
@@ -229,10 +225,8 @@ test("console: Gỡ cặp Cloudflare và xem chi phí", async ({ page }, info) =
     await expect(apex).toContainText("www." + host);
     const confirm = apex.getByRole("button", { name: "Xác nhận gỡ" });
     await expect(confirm).toBeVisible();
-    await page.screenshot({ path: info.outputPath("cloudflare.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await page.screenshot({ path: info.outputPath("cloudflare-mobile.png"), fullPage: true });
     await confirm.press("Enter");
     await expect(page).toHaveURL(/ok=remove$/);
     await page.reload();
@@ -247,7 +241,7 @@ type SiteState = { slug: string; status: string; planId: string; planExpiresAt: 
 const siteState = () => JSON.parse(fixture("siteState")) as SiteState;
 
 // caret: "initial" — hiding the caret writes a style into inputs, which React reports when hydration is still running.
-test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdomain, nhật ký", async ({ page }, info) => {
+test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdomain, nhật ký", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
   const company = `[DỮ LIỆU MẪU] Công ty ${id}`, siteName = `[DỮ LIỆU MẪU] Site ${id}`;
@@ -288,7 +282,6 @@ test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdom
       await expect(page.getByRole("button", { name: "Ghost vào CMS" })).toBeDisabled();
       await expect(page.getByRole("link", { name: "Mở site" })).toHaveAttribute("href", new RegExp(`//e15-${id}\\.solar\\.localhost`));
       await expect(page.getByRole("link", { name: "Quản lý tên miền" })).toHaveAttribute("href", "/ten-mien?site=" + siteId);
-      await page.screenshot({ path: info.outputPath("site.png"), fullPage: true, caret: "initial" });
     });
 
     await test.step("gắn customer, đổi gói và hạn", async () => {
@@ -376,7 +369,7 @@ test("E15-S03 customer và site: gắn, đổi gói, tạm ngưng, đổi subdom
   } finally { fixture("cleanup"); }
 });
 
-test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt JavaScript", async ({ page, context, browser }, info) => {
+test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt JavaScript", async ({ page, context, browser }) => {
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   fixture("create");
@@ -388,7 +381,6 @@ test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt
     await page.getByRole("search").getByLabel("Giao diện").selectOption("t12");
     await page.getByRole("button", { name: "Lọc" }).click();
     await expect(page.getByRole("article")).toHaveCount(25);
-    await page.screenshot({ path: info.outputPath("sites.png"), fullPage: true, caret: "initial" });
     await page.getByRole("navigation", { name: "Phân trang" }).getByRole("link").last().click();
     await expect(page.getByRole("article")).toHaveCount(5);
     await expect(page.getByRole("search").getByLabel("Gói")).toHaveValue("pro");
@@ -405,7 +397,6 @@ test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
       expect(violations.map(item => [item.id, item.nodes.map(node => node.target)]), path).toEqual([]);
-      await page.screenshot({ path: info.outputPath(path.replace(/[^a-z-]+/gi, "_") + ".png"), fullPage: true, caret: "initial" });
     }
     expect((await page.goto("/site/khong-hop-le"))?.status()).toBe(404);
 
@@ -425,7 +416,7 @@ test("E15-S03 danh sách site: phân trang giữ bộ lọc, 390px và khi tắt
 type AccountState = { name: string; role: string; status: string; mustChangePassword: boolean }[];
 const account = (name: string) => (JSON.parse(fixture("accountState")) as AccountState).find(user => user.name === name);
 
-test("E15-S04 tài khoản site: tạo, bàn giao, đặt lại, khóa và chuyển owner", async ({ page }, info) => {
+test("E15-S04 tài khoản site: tạo, bàn giao, đặt lại, khóa và chuyển owner", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
   fixture("create");
@@ -454,7 +445,6 @@ test("E15-S04 tài khoản site: tạo, bàn giao, đặt lại, khóa và chuy�
       await expect(page.getByText("Khách hàng của site: 2 tài khoản")).toBeVisible();
       await expect(page.getByText("Khách riêng tư")).toHaveCount(0);
       await expect(row("Trần Bình")).toContainText("2FA: đã bật");
-      await page.screenshot({ path: info.outputPath("accounts.png"), fullPage: true, caret: "initial" });
     });
 
     await test.step("AC1: email đã có ở site A tạo được ở site B, trùng trong site bị báo và giữ dữ liệu đã nhập", async () => {
@@ -490,7 +480,6 @@ test("E15-S04 tài khoản site: tạo, bàn giao, đặt lại, khóa và chuy�
       await expect(page.getByLabel("Tên đăng nhập", { exact: true })).toHaveValue("e15_admin");
       await expect(page.getByLabel("Địa chỉ CMS", { exact: true })).toHaveValue(new RegExp(`e15-${id}\\.admin`));
       await expect(row("Bàn Giao")).toContainText("Mật khẩu tạm hết hạn");
-      await page.screenshot({ path: info.outputPath("temporary.png"), fullPage: true, caret: "initial" });
       expect(account("Bàn Giao")?.mustChangePassword).toBe(true);
       await page.reload();
       await expect(page.getByLabel("Mật khẩu tạm", { exact: true })).toHaveCount(0);
@@ -522,7 +511,7 @@ test("E15-S04 tài khoản site: tạo, bàn giao, đặt lại, khóa và chuy�
   } finally { fixture("cleanup"); }
 });
 
-test("E15-S04 tài khoản site 390px và tắt JavaScript", async ({ page, context, browser }, info) => {
+test("E15-S04 tài khoản site 390px và tắt JavaScript", async ({ page, context, browser }) => {
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   fixture("create");
@@ -540,7 +529,6 @@ test("E15-S04 tài khoản site 390px và tắt JavaScript", async ({ page, cont
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
     expect(violations.map(item => [item.id, item.nodes.map(node => node.target)])).toEqual([]);
-    await page.screenshot({ path: info.outputPath("accounts-390.png"), fullPage: true, caret: "initial" });
     expect((await page.goto("/site/khong-hop-le/tai-khoan"))?.status()).toBe(404);
 
     const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState(),
@@ -563,7 +551,7 @@ const featureState = () => JSON.parse(fixture("featureState")) as {
   limitOverrides: Record<string, { add: number; reason: string }>; permissionPolicy: { deny?: string[] } };
 const cell = (page: Page, row: string, col: string) => page.locator(`${row} [data-col="${col}"]`);
 
-test("E15-S05 tính năng, giới hạn và quyền", async ({ page }, info) => {
+test("E15-S05 tính năng, giới hạn và quyền", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
   fixture("create");
@@ -590,7 +578,6 @@ test("E15-S05 tính năng, giới hạn và quyền", async ({ page }, info) => 
         await expect(cell(page, row, "effective")).toContainText(effective);
       }
       await expect(cell(page, '[data-feature="dealer"]', "until")).toContainText("Đã hết hạn 31/01/2026");
-      await page.screenshot({ path: info.outputPath("features.png"), fullPage: true, caret: "initial" });
     });
 
     await test.step("bật shorts có hạn; lý do bắt buộc", async () => {
@@ -681,7 +668,7 @@ test("E15-S05 tính năng, giới hạn và quyền", async ({ page }, info) => 
   } finally { fixture("cleanup"); }
 });
 
-test("E15-S05 390px và tắt JavaScript", async ({ page, context, browser }, info) => {
+test("E15-S05 390px và tắt JavaScript", async ({ page, context, browser }) => {
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   fixture("create");
@@ -696,7 +683,6 @@ test("E15-S05 390px và tắt JavaScript", async ({ page, context, browser }, in
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
     expect(violations.map(item => [item.id, item.nodes.map(node => node.target)])).toEqual([]);
-    await page.screenshot({ path: info.outputPath("features-390.png"), fullPage: true, caret: "initial" });
     expect((await page.goto("/site/khong-hop-le/tinh-nang"))?.status()).toBe(404);
 
     const plain = await browser.newContext({ javaScriptEnabled: false, storageState: await context.storageState(),

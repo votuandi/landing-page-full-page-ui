@@ -4,7 +4,7 @@
 
 - Quy ước dự án nằm trong `AGENTS.md` (đã import ở trên) — sửa ở đó, không chép sang đây.
 - MCP của dự án (`.mcp.json`): `next-devtools` (lỗi build/runtime, route của dev server đang chạy), `context7`
-  (tài liệu thư viện đúng phiên bản), `playwright` (mở trang, chụp ảnh, kiểm tra theme/section), `codegraph` (đồ thị code
+  (tài liệu thư viện đúng phiên bản), `playwright` (mở trang, kiểm tra theme/section), `codegraph` (đồ thị code
   local: `codegraph_explore`, symbol/caller/impact — cần CLI `npm i -g @colbymchenry/codegraph` và `codegraph init -y`).
 - Plugin Codex (`codex@openai-codex`, khai báo trong `.claude/settings.json`): chạy `/codex:setup` một lần, sau đó
   `/codex:review` hoặc `/codex:adversarial-review` để Codex rà soát, `/codex:rescue` để giao việc cho Codex.
@@ -17,7 +17,7 @@
   - `ponytail`: viết code. `ponytail-review`: rà over-engineering lúc tự review và review.
   - `test-driven-development`, `verification-before-completion`, `receiving-code-review`: viết test trước, chỉ báo
     xong khi có output, sửa theo review có thẩm định. `debugging-and-error-recovery`: debug khi verify FAIL.
-  - `playwright-cli`: chụp ảnh khi MCP `playwright` lỗi (không tự viết script). `webapp-testing`: spec e2e.
+  - `playwright-cli`: mở và kiểm trang khi MCP `playwright` lỗi (không tự viết script). `webapp-testing`: spec e2e.
   - Design pass trang công khai: `design-taste-frontend`, `redesign-existing-projects` (cùng `frontend-design`,
     `ui-ux-pro-max`). Sửa skill `solar-*`: `skill-creator`.
   - `security-and-hardening`: tenant/auth/upload. `performance-optimization`: Core Web Vitals.

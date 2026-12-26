@@ -1,3 +1,4 @@
 scripts/agents/*.sh text eol=lf
 scripts/ci/*.sh text eol=lf
 infra/docker/*.sh text eol=lf
+.github/**/*.yml text eol=lf

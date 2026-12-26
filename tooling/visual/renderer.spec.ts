@@ -39,10 +39,8 @@ test("PageRenderer giữ thứ tự, bỏ section tắt và cô lập lỗi serv
   expect(pageErrors).toEqual([]);
 
   await testInfo.attach("console-errors", { body: logs.join("\n"), contentType: "text/plain" });
-  await testInfo.attach("renderer-lab-1440", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("#du-toan section")).toBeVisible();
-  await testInfo.attach("renderer-lab-390", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("HTML server có nội dung khi tắt JavaScript và section lỗi server rỗng", async ({ browser, baseURL }) => {

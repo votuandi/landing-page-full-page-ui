@@ -13,7 +13,7 @@ test("temporary web adapter produces valid collection items", async () => {
   }
 });
 
-test("11 content sections render with collection data and FAQPage JSON-LD", async ({ page }, testInfo) => {
+test("11 content sections render with collection data and FAQPage JSON-LD", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(error.message));
@@ -27,7 +27,6 @@ test("11 content sections render with collection data and FAQPage JSON-LD", asyn
   expect(JSON.parse(json!)["@type"]).toBe("FAQPage");
   expect(await response!.text()).toContain('"@type":"FAQPage"');
   expect(errors).toEqual([]);
-  await testInfo.attach("lab-t15-content", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 for (const origin of ["projects", "shorts"]) {

@@ -13,7 +13,7 @@ Chạy `node scripts/agents/doctor.mjs` trước test; lệnh dài qua
 | Contract | `packages/storage/src/__tests__/contract.ts`: `runContract` dùng chung cho local và S3/MinIO; `packages/leads/src/__tests__/contract.test.ts`: email, Telegram, webhook, Google Sheets dùng chung bảng trạng thái và lỗi mạng | `pnpm --filter @solar/storage test`; `pnpm --filter @solar/leads test` |
 | Integration | `packages/db/src/__tests__`, `packages/auth/src/__tests__`, `packages/cache/src/__tests__`: repository với Postgres thật, RLS và Redis | `bash scripts/local-ci.sh up`, rồi `bash scripts/local-ci.sh db` |
 | E2E | `tooling/visual/*.spec.ts`: hành vi người dùng trên trình duyệt thật, môi trường tenant/preview/admin/production; smoke chuyển đổi trong `journey.spec.ts` | `bash scripts/local-ci.sh e2e <tenant\|preview\|admin\|production\|sections\|journey>` |
-| Visual | `tooling/visual/visual.spec.ts`, `matrix.spec.ts`, `playwright.matrix.config.ts`: ảnh trang và ma trận theme/variant | Xem [hướng dẫn visual](tooling/visual/README.md) và bộ kiểm do `scripts/ci/checks-map.mjs` chọn |
+| Trang và ma trận section | `tooling/visual/pages.spec.ts`, `matrix.spec.ts`: trang tải đúng, màu theo token, không lỗi trình duyệt; không chụp hay so ảnh | `pnpm test:pages`, `pnpm test:matrix`; xem [hướng dẫn](tooling/visual/README.md) |
 
 `*.test.ts`/`*.test.tsx` là test Node TypeScript; một số package dùng `*.test.mjs` thuần ESM.
 `*.int.test.ts` dành cho tích hợp, skip khi thiếu env dịch vụ; một số test repository cũ chưa có hậu tố này,
@@ -76,7 +76,7 @@ Ngoại lệ smoke E14-S02: `e2e:journey` chạy **cả file** khi PR chạm `pa
 `packages/leads`, `apps/web` (trừ lab, tài liệu và unit test), kể cả khi chỉ sửa một test journey hoặc không sửa spec.
 Fixture seed và hộp thư lead CMS cũng kích hoạt bộ này theo bảng. Local `bash scripts/local-ci.sh e2e journey`
 mặc định build/start cả admin + web; CI job riêng `journey` chạy `next dev`, upload `test-results/journey`.
-`scripts/ci/checks-map.mjs` là bảng chọn chung cho local và CI; visual/matrix chỉ bật khi đầu vào pixel đổi
+`scripts/ci/checks-map.mjs` là bảng chọn chung cho local và CI; pages/matrix chỉ bật khi đầu vào giao diện đổi
 hoặc khi chạy toàn bộ. Quyền thực thi theo AGENTS.md §3 và §6. Xem mục **Test flaky đã biết** trong [README visual](tooling/visual/README.md)
 để xem bằng chứng và story xử lý; không tăng retry hoặc bỏ test để che lỗi.
 
@@ -88,20 +88,31 @@ hoặc khi chạy toàn bộ. Quyền thực thi theo AGENTS.md §3 và §6. Xem
    Cứ 8 story, dòng mới trong `roadmap/story-history.json` có `regression: true`. Đây là mốc lịch, không chứng nhận pass.
    Khi push, [Full regression](.github/workflows/regression.yml) đọc các dòng mới và chạy một lần trên HEAD
    nếu có ít nhất một mốc. Các push không đến hạn chỉ kiểm lịch. Có thể chạy tay Full regression trên base.
-3. Kiểm Workspace (audit, build, DB, storage và e2e), Visual (compare, sections cả quarantine, matrix)
-   và Thumbnails trên cùng SHA. Lượt định kỳ so ảnh với cha của commit lịch sử. Kiểm ảnh theo diff vẫn chạy trên PR.
+3. Kiểm Workspace (audit, build, DB, storage và e2e), UI tests (pages, sections cả quarantine, matrix)
+   trên cùng SHA.
    Ghi URL run, SHA, kết quả và chủ xử lý vào bàn giao. Không dùng run chỉ kiểm lịch để xác nhận regression.
 4. Trước phát hành, người phụ trách phải xác nhận lượt full gần nhất đến hạn đã xanh. Nếu thất bại, thiếu run
    hoặc bị hủy, giữ phát hành, tạo việc xử lý riêng và chạy lại Full regression sau sửa. Đây là bước kiểm của
    người phát hành, repo chưa có cổng tự động chặn deploy.
+
+### Ngân sách CI: tối đa 20 phút
+
+- Mọi job trong Workspace, UI tests, Images có `timeout-minutes` ≤ 20 (`scripts/ci/affected.test.mjs` kiểm).
+  Job gần chạm mức này thì chia shard hoặc bỏ việc lặp; không nâng timeout, không bỏ test.
+- Mỗi bộ e2e là một job riêng (`browser` trong `workspace.yml`). Thêm bộ e2e → khai báo số shard ở `BROWSER_SHARDS`
+  trong `scripts/ci/checks-map.mjs`. Test trong bộ có shard phải tự tạo dữ liệu, không dựa vào test chạy trước.
+- Một job đỏ do hạ tầng: `gh run rerun <run> --failed` chỉ chạy lại job đó, một lần.
+- Push mới lên PR tự hủy lượt cũ. Commit chỉ đổi `roadmap/epics`, `roadmap/plans`, `roadmap/story-history.json` trên
+  base không chạy lại Workspace và Images; deploy dùng SHA của commit merge ngay trước nó.
+- GitHub chạy đồng thời khoảng 20 job. Tránh thêm job nhỏ khi có thể gộp, vì job dư phải xếp hàng.
 
 ### Khi CI kéo dài
 
 - Ghi giờ bắt đầu, thời lượng từng lệnh và SHA. Sau 30 phút báo bước chặn, thời gian dự kiến và phương án.
   Theo dõi job đang chạy theo trạng thái. Phân biệt timeout, shutdown, lỗi assertion và thiếu dữ liệu.
   Chỉ kết luận thiếu RAM khi có bằng chứng. Job admin in RAM và RSS mỗi phút, không in đối số hay biến môi trường.
-- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 4 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
-  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/4 --list` cho cả 4 chỉ số.
+- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 8 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
+  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/8 --list` cho cả 8 chỉ số.
   So danh sách với `bash scripts/local-ci.sh e2e admin --list`, đảm bảo không thiếu và không trùng.
   Bỏ `--list` để chạy thật. Tách dữ liệu dùng một lần giữa các test và kiểm từng ca có thể chạy độc lập.
 - Job bị ngắt do hạ tầng chỉ chạy lại một lần trên cùng SHA. Nếu vẫn lỗi, lưu run/job ID, bước cuối,

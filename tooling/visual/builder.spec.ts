@@ -513,7 +513,6 @@ test.describe("builder", () => {
       await selected(page, "s-hero");
       // Reloading the same tab must not report the previous load as another editor.
       await expect(page.getByText("cũng đang mở trình dựng")).toHaveCount(0);
-      await page.screenshot({ path: test.info().outputPath(`builder-${width}.png`), fullPage: true });
     }
     expect(errors).toEqual([]);
   });

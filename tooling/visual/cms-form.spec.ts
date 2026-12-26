@@ -21,14 +21,13 @@ async function expandTier(page: Page, n: number) {
 }
 
 for (const width of [390, 1440]) {
-  test(`form dự toán ${width}px: hydrate không lỗi, không tràn ngang, axe sạch`, async ({ page }, testInfo) => {
+  test(`form dự toán ${width}px: hydrate không lỗi, không tràn ngang, axe sạch`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const errors = await open(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
     expect(errors).toEqual([]);
-    await testInfo.attach(`cms-form-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
 

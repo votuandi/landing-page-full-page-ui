@@ -35,7 +35,6 @@ for (const width of [390, 1440]) for (const colorScheme of ["light", "dark"] as 
     await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
     expect(errors).toEqual([]);
     const folder = resolve(__dirname, "../../.agent-runs/E7-S05/screenshots"); await mkdir(folder, { recursive: true });
-    await page.screenshot({ path: resolve(folder, `${width}-${colorScheme}.png`), fullPage: true });
   });
 }
 test("content editor warns before leaving while dirty", async ({ page }) => {

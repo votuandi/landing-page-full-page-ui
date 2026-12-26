@@ -128,7 +128,7 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
     }
   });
 
-  test("VI/EN same slug, metadata, html lang and chrome stay synchronized across repeated reloads and navigation", async ({ page }, info) => {
+  test("VI/EN same slug, metadata, html lang and chrome stay synchronized across repeated reloads and navigation", async ({ page }) => {
     const a = sites[0];
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -150,7 +150,6 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
       await expect(page).toHaveTitle(new RegExp(locale === "en" ? "A home" : "A published title"));
     }
     expect(errors).toEqual([]);
-    await page.screenshot({ path: info.outputPath("locale.png"), fullPage: true });
   });
 
   test("public pages send security headers and run framework scripts under CSP without violations", async ({ page }) => {
@@ -197,7 +196,7 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
     }
   });
 
-  for (const failure of ["delayed", "failed"] as const) test(`normal-motion SSR reveal remains visible with ${failure} hydration`, async ({ page }, info) => {
+  for (const failure of ["delayed", "failed"] as const) test(`normal-motion SSR reveal remains visible with ${failure} hydration`, async ({ page }) => {
     const errors: string[] = [];
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     page.on("pageerror", error => errors.push(error.message));
@@ -226,7 +225,6 @@ test.describe.serial("production Cache Components on PostgreSQL", () => {
       expect(errors).toEqual([]);
     }
     expect(errors.filter(error => /hydrat|didn.t match|server rendered|Minified React error|react\.dev\/errors/i.test(error))).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`reveal-${failure}.png`), fullPage: true });
   });
 
   test("primary switch redirects the platform and refreshes canonical, OG and sitemap within 60s", async ({ request }) => {

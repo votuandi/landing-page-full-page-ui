@@ -21,7 +21,7 @@ test.beforeAll(async ({ request }) => {
 });
 test.afterAll(() => { fixture("cleanup"); });
 
-test("same-site admin iframe enters draft, survives reload and leaves public content unchanged", async ({ page, browserName }, info) => {
+test("same-site admin iframe enters draft, survives reload and leaves public content unchanged", async ({ page, browserName }) => {
   // The intercepted admin document has no local IP classification; explicitly allow the local test server.
   if (browserName === "chromium") await page.context().grantPermissions(["local-network-access"]);
   const token = fixture("token");
@@ -55,7 +55,6 @@ test("same-site admin iframe enters draft, survives reload and leaves public con
   // X-Frame-Options DENY would blank the admin iframe even though frame-ancestors allows it.
   expect(response?.headers()["x-frame-options"]).toBeUndefined();
   await expect(frame.locator("main")).toContainText("[DỮ LIỆU MẪU] nháp");
-  await page.screenshot({ path: info.outputPath("preview-iframe.png"), fullPage: true });
   const publicPage = await page.context().newPage();
   await publicPage.goto(origin(`${slug}.${platformDomain}`));
   await expect(publicPage.locator("main")).toContainText("[DỮ LIỆU MẪU] bản chính");

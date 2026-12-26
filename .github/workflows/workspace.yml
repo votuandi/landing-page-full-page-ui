@@ -3,6 +3,8 @@ name: Workspace
 on:
   push:
     branches: [mono-repo-multi-tenent]
+    # Commit "docs(roadmap): <ID> done" không đổi code: PR vừa merge đã chạy đủ trên đúng code đó.
+    paths-ignore: ['roadmap/epics/**', 'roadmap/plans/**', 'roadmap/story-history.json']
   pull_request:
     branches: [mono-repo-multi-tenent]
   workflow_dispatch:
@@ -11,6 +13,11 @@ on:
       periodic:
         type: boolean
         default: false
+
+# Push mới lên PR hủy lượt cũ của chính PR đó. Push lên base và regression có nhóm riêng theo run, không bao giờ bị hủy.
+concurrency:
+  group: workspace-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   audit:
@@ -43,27 +50,13 @@ jobs:
       db: ${{ steps.map.outputs.db }}
       storage: ${{ steps.map.outputs.storage }}
       admin: ${{ steps.map.outputs.admin }}
-      console_e2e: ${{ steps.map.outputs.console_e2e }}
-      console_grep: ${{ steps.map.outputs.console_grep }}
-      console_files: ${{ steps.map.outputs.console_files }}
+      browser: ${{ steps.map.outputs.browser }}
       admin_e2e: ${{ steps.map.outputs.admin_e2e }}
       admin_grep: ${{ steps.map.outputs.admin_grep }}
       admin_files: ${{ steps.map.outputs.admin_files }}
       journey_e2e: ${{ steps.map.outputs.journey_e2e }}
       journey_grep: ${{ steps.map.outputs.journey_grep }}
       journey_files: ${{ steps.map.outputs.journey_files }}
-      tenant_e2e: ${{ steps.map.outputs.tenant_e2e }}
-      tenant_grep: ${{ steps.map.outputs.tenant_grep }}
-      tenant_files: ${{ steps.map.outputs.tenant_files }}
-      turnstile_e2e: ${{ steps.map.outputs.turnstile_e2e }}
-      turnstile_grep: ${{ steps.map.outputs.turnstile_grep }}
-      turnstile_files: ${{ steps.map.outputs.turnstile_files }}
-      preview_e2e: ${{ steps.map.outputs.preview_e2e }}
-      preview_grep: ${{ steps.map.outputs.preview_grep }}
-      preview_files: ${{ steps.map.outputs.preview_files }}
-      production_e2e: ${{ steps.map.outputs.production_e2e }}
-      production_grep: ${{ steps.map.outputs.production_grep }}
-      production_files: ${{ steps.map.outputs.production_files }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -128,9 +121,9 @@ jobs:
         run: docker logs solar-storage-minio
   db:
     needs: changes
-    if: needs.changes.outputs.console_e2e == 'true' || needs.changes.outputs.db == 'true' || needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
-    runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
-    timeout-minutes: 35
+    if: needs.changes.outputs.db == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       redis:
         image: redis:7-alpine
@@ -174,7 +167,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/db-setup
       - name: Install ffmpeg and start MinIO for worker video integration
-        if: needs.changes.outputs.db == 'true'
         shell: bash
         run: |
           sudo apt-get update -qq && sudo apt-get install -y ffmpeg
@@ -187,81 +179,23 @@ jobs:
           done
           docker logs solar-video-minio
           exit 1
-      - if: needs.changes.outputs.db == 'true'
-        run: pnpm --filter worker test
+      - run: pnpm --filter worker test
       # Second seed proves the seed is idempotent.
       - run: pnpm db:seed
-      - if: needs.changes.outputs.db == 'true'
-        run: pnpm --filter @solar/db test:coverage
-      - if: needs.changes.outputs.db == 'true'
-        run: pnpm --filter web test:tenant
-      - if: needs.changes.outputs.console_e2e == 'true'
-        run: pnpm --filter @solar/visual exec playwright install --with-deps chromium
-      - if: needs.changes.outputs.console_e2e == 'true'
-        env:
-          GREP: ${{ needs.changes.outputs.console_grep }}
-          FILES: ${{ needs.changes.outputs.console_files }}
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.console.config.ts $FILES ${GREP:+--grep "$GREP"}
-      - name: Resolve same-site preview and admin hosts in all browser engines
-        if: needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
-        run: |
-          for host in preview-e5-t15 preview-e5-t12 preview-e5-t15.preview preview-e5-t12.preview preview-e5-t15.admin admin-e7-a admin-e7-a.preview admin-e7-a.admin admin-e7-b.admin nang-luong-solar.admin admin-e7-paused.admin missing.admin; do
-            echo "127.0.0.1 $host.$E2E_PLATFORM_DOMAIN" | sudo tee -a /etc/hosts
-          done
-      - uses: actions/cache@v4
-        if: needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-all-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - if: needs.changes.outputs.tenant_e2e == 'true' || needs.changes.outputs.turnstile_e2e == 'true' || needs.changes.outputs.preview_e2e == 'true' || needs.changes.outputs.production_e2e == 'true'
-        run: pnpm --filter @solar/visual exec playwright install --with-deps chromium webkit firefox
-      - if: needs.changes.outputs.tenant_e2e == 'true'
-        env:
-          GREP: ${{ needs.changes.outputs.tenant_grep }}
-          FILES: ${{ needs.changes.outputs.tenant_files }}
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.tenant.config.ts $FILES ${GREP:+--grep "$GREP"}
-      - name: Turnstile forms (sequential after tenant)
-        if: needs.changes.outputs.turnstile_e2e == 'true'
-        env:
-          GREP: ${{ needs.changes.outputs.turnstile_grep }}
-          FILES: ${{ needs.changes.outputs.turnstile_files }}
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.turnstile.config.ts $FILES ${GREP:+--grep "$GREP"}
-      - if: needs.changes.outputs.preview_e2e == 'true'
-        env:
-          GREP: ${{ needs.changes.outputs.preview_grep }}
-          FILES: ${{ needs.changes.outputs.preview_files }}
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.preview.config.ts $FILES ${GREP:+--grep "$GREP"}
-      - name: Build tenant production app once
-        if: needs.changes.outputs.production_e2e == 'true'
-        run: pnpm --filter web build
-        env:
-          MULTI_TENANT: "1"
-      - name: Verify production cache invalidation, isolation, preview and reveal
-        if: needs.changes.outputs.production_e2e == 'true'
-        env:
-          GREP: ${{ needs.changes.outputs.production_grep }}
-          FILES: ${{ needs.changes.outputs.production_files }}
-        run: pnpm --filter @solar/visual exec playwright test --config playwright.production.config.ts $FILES ${GREP:+--grep "$GREP"}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: tenant-browser-evidence
-          path: |
-            tooling/visual/test-results/tenant
-            tooling/visual/test-results/turnstile
-            tooling/visual/test-results/preview
-            tooling/visual/test-results/production
-  # Tách khỏi `db` để chạy song song (job `db` trước đây ~17 phút tuần tự).
-  admin:
+      - run: pnpm --filter @solar/db test:coverage
+      - run: pnpm --filter web test:tenant
+  # Mỗi bộ e2e một runner với DB riêng (trước đây chạy nối tiếp trong `db`: 30 phút khi chạy toàn bộ).
+  # Danh sách bộ, shard và phạm vi test do browserMatrix() trong scripts/ci/checks-map.mjs sinh ra.
+  browser:
     needs: changes
-    if: needs.changes.outputs.admin == 'true'
+    if: needs.changes.outputs.browser != '' && needs.changes.outputs.browser != '[]'
+    name: e2e ${{ matrix.suite }}${{ matrix.shard && format(' ({0})', matrix.shard) }}
     runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # A whole spec file does not fit one runner: 45 min timeouts and ~0.2 GB free RAM on PR #108 (E15-S05).
-        shard: ${{ fromJSON((needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/4","2/4","3/4","4/4"]' || '[""]') }}
+        include: ${{ fromJSON(needs.changes.outputs.browser || '[]') }}
     services:
       redis:
         image: redis:7-alpine
@@ -299,7 +233,86 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/db-setup
-      - run: pnpm --filter admin test
+      - name: Resolve same-site preview and admin hosts in all browser engines
+        if: matrix.suite != 'console'
+        run: |
+          for host in preview-e5-t15 preview-e5-t12 preview-e5-t15.preview preview-e5-t12.preview preview-e5-t15.admin admin-e7-a admin-e7-a.preview admin-e7-a.admin admin-e7-b.admin nang-luong-solar.admin admin-e7-paused.admin missing.admin; do
+            echo "127.0.0.1 $host.$E2E_PLATFORM_DOMAIN" | sudo tee -a /etc/hosts
+          done
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.suite == 'preview' && 'all' || 'chromium' }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @solar/visual exec playwright install --with-deps chromium ${{ matrix.suite == 'preview' && 'webkit firefox' || '' }}
+      - name: Build tenant production app once
+        if: matrix.suite == 'production'
+        run: pnpm --filter web build
+        env:
+          MULTI_TENANT: "1"
+      - name: Playwright
+        env:
+          SUITE: ${{ matrix.suite }}
+          SHARD: ${{ matrix.shard }}
+          GREP: ${{ matrix.grep }}
+          FILES: ${{ matrix.files }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: pnpm --filter @solar/visual exec playwright test --config "playwright.$SUITE.config.ts" ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence-${{ matrix.suite }}-${{ strategy.job-index }}
+          path: tooling/visual/test-results/${{ matrix.suite }}
+  # Tách khỏi `db` để chạy song song (job `db` trước đây ~17 phút tuần tự).
+  admin:
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-24.04 # Playwright 1.58 không cài được trên ubuntu-latest (26.04)
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # A whole spec file does not fit one runner: 45 min timeouts and ~0.2 GB free RAM on PR #108 (E15-S05).
+        shard: ${{ fromJSON((needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]' || '[""]') }}
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: solar_e5
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d solar_e5"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      REDIS_URL: redis://localhost:6379
+      RLS_REQUIRED: "1"
+      E2E_PLATFORM_DOMAIN: solar.example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/db-setup
+      # Unit/int một lần, không lặp ở mọi shard.
+      - if: strategy.job-index == 0
+        run: pnpm --filter admin test
       - uses: actions/cache@v4
         if: needs.changes.outputs.admin_e2e == 'true'
         with:
@@ -424,7 +437,7 @@ jobs:
       - run: pnpm --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm plans:table --check
-      - run: node --test scripts/ci/docs-check.test.mjs scripts/ci/affected.test.mjs scripts/ci/checks-map.test.mjs scripts/ci/visual-intended.test.mjs scripts/ci/reuse-run.test.mjs scripts/ci/coverage.test.mjs
+      - run: node --test scripts/ci/docs-check.test.mjs scripts/ci/affected.test.mjs scripts/ci/checks-map.test.mjs scripts/ci/reuse-run.test.mjs scripts/ci/coverage.test.mjs
       - name: Typecheck and lint (populate cache)
         run: pnpm turbo run typecheck lint lint:root ${TURBO_FILTER:+"$TURBO_FILTER"}
       - name: Typecheck and lint (verify FULL TURBO)

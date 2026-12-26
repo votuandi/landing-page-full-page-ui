@@ -47,7 +47,6 @@ for (const id of ["t05", "t06", "t09"]) {
       expect(errors).toEqual([]);
       const evidence = resolve(__dirname, "../../roadmap/evidence/E4", id);
       mkdirSync(evidence, { recursive: true });
-      await page.screenshot({ path: resolve(evidence, `${theme === id ? "after" : "theme-t15"}-${width}.jpg`), type: "jpeg", quality: 15, fullPage: true, animations: "disabled" });
       if (theme === "t15" && width === 1440) {
         const total = ["after-390", "after-1440", "theme-t15-390", "theme-t15-1440"].reduce((sum, name) => sum + statSync(resolve(evidence, `${name}.jpg`)).size, 0);
         expect(total).toBeLessThan(3_000_000);

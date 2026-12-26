@@ -27,7 +27,6 @@ test("chỉ tải island của variant v1 và island tương tác được", asy
     })), null, 2),
     contentType: "application/json",
   });
-  await testInfo.attach("sections-lab", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   for (const type of ["demo-a", "demo-b"]) {
     expect(markers).toContain(`SECTIONS_ISLAND_${type}_v1`);
     expect(markers).not.toContain(`SECTIONS_ISLAND_${type}_v2`);

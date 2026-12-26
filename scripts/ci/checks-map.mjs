@@ -12,9 +12,9 @@ import { fileURLToPath } from "node:url";
 const shared = ["pnpm-lock.yaml", "package.json", "pnpm-workspace.yaml", "scripts/ci/checks-map.mjs"];
 const web = "apps/web/src/";
 const nonvisualPresets = ["packages/presets/src/structure.ts", "packages/presets/src/pageSettings.ts", "packages/presets/src/pageTemplates.ts", "packages/presets/src/index.ts"];
-// Section lab /lab/sections × 15 theme × 4 viewport (CI: Visual regression / matrix, 32 shard).
+// Section lab /lab/sections × 15 theme × 4 viewport (CI: UI tests / matrix, 8 shard).
 const matrix = {
-    cmd: "CI: Visual regression / matrix",
+    cmd: "CI: UI tests / matrix",
     // Không tính pnpm-lock.yaml: đổi dependency luôn kèm package.json của package dùng nó (đã nằm trong các tiền tố dưới);
     // lockfile đổi riêng thường là workspace link của package ngoài matrix (vd. cms-ui ở E6-S04).
     // Không tính scripts/ci/checks-map.mjs: sửa bảng không đổi pixel nào (E8-S01 thêm bộ storage kéo 32 shard vô ích).
@@ -23,7 +23,7 @@ const matrix = {
       `${web}app/(site)/layout.tsx`, `${web}app/layout.tsx`, `${web}app/globals.css`, `${web}components/`, `${web}config/`,
       `${web}i18n/`, `${web}lib/`, `${web}data/`, "apps/web/public/", "apps/web/tailwind.config.ts", "apps/web/postcss.config.mjs",
       "apps/web/next.config.ts", "apps/web/package.json", "tooling/visual/matrix", "tooling/visual/playwright.matrix.config.ts",
-      "tooling/visual/package.json", ".github/workflows/visual.yml", "scripts/ci/visual-baseline-run.sh"],
+      "tooling/visual/package.json", ".github/workflows/visual.yml"],
     // Layout chỉ đọc dữ liệu preset t15; bộ kiểm cấu trúc trang không ảnh hưởng ảnh chụp.
     except: [`${web}lib/tenant/`, `${web}lib/leads/`, `${web}components/tenant/`, `${web}components/preview/`, ...nonvisualPresets],
     // package.json chỉ đổi link workspace tới package ngoài `paths` không đổi pixel (PR #59: @solar/storage cho fixture e2e).
@@ -31,19 +31,13 @@ const matrix = {
 };
 export const CHECKS = {
   matrix,
-  thumbnails: {
-    ...matrix,
-    cmd: "CI: Section thumbnails / thumbnails",
-    paths: [...matrix.paths, "tooling/visual/thumbnails.mts", "apps/admin/public/section-thumbs/",
-      "packages/cms-ui/src/sections/thumbnails", ".github/workflows/thumbnails.yml"],
-  },
-  // Ảnh chụp các trang công khai của t15 (CI: Visual regression / compare). Spec e2e đổi không kéo bộ này.
+  // Các trang công khai của t15: tải được, đúng theme, không lỗi trình duyệt (CI: UI tests / pages). Spec e2e đổi không kéo bộ này.
   visual: {
-    cmd: "CI: Visual regression / compare",
+    cmd: "CI: UI tests / pages",
     paths: ["package.json", "pnpm-workspace.yaml", "packages/sections/", "packages/themes/", "packages/tokens/",
       "packages/ui/", "packages/core/", "packages/config/", "packages/presets/", `${web}app/(site)/`, `${web}app/layout.tsx`, `${web}app/globals.css`,
       `${web}components/`, `${web}config/`, `${web}i18n/`, `${web}lib/`, `${web}data/`, "apps/web/public/", "apps/web/tailwind.config.ts",
-      "apps/web/postcss.config.mjs", "apps/web/next.config.ts", "apps/web/package.json", "tooling/visual/visual.spec.ts", "tooling/visual/routes.ts",
+      "apps/web/postcss.config.mjs", "apps/web/next.config.ts", "apps/web/package.json", "tooling/visual/pages.spec.ts", "tooling/visual/routes.ts",
       "tooling/visual/playwright.config.ts", "tooling/visual/package.json", ".github/workflows/visual.yml"],
     except: [`${web}lib/tenant/`, `${web}lib/leads/`, `${web}components/tenant/`, `${web}components/preview/`, `${web}app/(site)/lab/`, ...nonvisualPresets],
     ignoreLinks: true,
@@ -197,6 +191,7 @@ function changedTests(diff) {
   }
   return result;
 }
+const MAX_GREP = 10;
 /**
  * Phạm vi e2e của story: mỗi bộ e2e bị ảnh hưởng chỉ chạy test mới/sửa (`grep`), cả file spec khi đổi ngoài thân test
  * (`files`), hoặc không chạy khi story không đổi spec của bộ đó (`none` — code mới phải có unit/int hoặc spec).
@@ -212,7 +207,20 @@ export function e2eScope(files, diff, { full = false } = {}) {
     if (!specs.length) return { name, mode: "none" };
     // Chỉ đổi import (không test nào) cũng chạy cả file: không bao giờ grep rỗng (= chạy cả bộ).
     if (specs.some((spec) => tests[spec].whole || !tests[spec].titles.size)) return { name, mode: "files", files: specs };
-    return { name, mode: "grep", grep: [...new Set(specs.flatMap((spec) => [...tests[spec].titles]))].map(escapeRegex).join("|") };
+    const titles = [...new Set(specs.flatMap((spec) => [...tests[spec].titles]))];
+    // Lọc theo tên chạy trên một runner: quá nhiều test thì chạy cả file để được chia shard.
+    if (titles.length > MAX_GREP) return { name, mode: "files", files: specs };
+    return { name, mode: "grep", grep: titles.map(escapeRegex).join("|") };
+  });
+}
+/** Bộ e2e chạy ở job `browser` của workspace.yml → số shard khi chạy trọn bộ hoặc trọn file (admin, journey, sections có job riêng). */
+const BROWSER_SHARDS = { console: 1, tenant: 4, turnstile: 1, preview: 1, production: 1 };
+/** Phạm vi từ e2eScope → `strategy.matrix.include` của job `browser`; lọc theo tên test thì không chia shard. */
+export function browserMatrix(scope) {
+  return scope.flatMap(({ name, mode, grep = "", files = [] }) => {
+    const suite = name.replace(/^e2e:/, ""), shards = BROWSER_SHARDS[suite], total = mode === "grep" ? 1 : shards;
+    if (!shards || mode === "none") return [];
+    return Array.from({ length: total }, (_, i) => ({ suite, shard: total > 1 ? `${i + 1}/${total}` : "", grep, files: files.join(" ") }));
   });
 }
 /** Diff -U0 của mọi spec e2e so với base (đầu vào của e2eScope). */
@@ -227,12 +235,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const names = full ? Object.keys(CHECKS) : affectedChecks(files, { links: base === "--stdin" ? {} : manifestLinks(base, files) });
   if (flag === "--github-output") {
     // `<bộ>=true|false` (bộ bị ảnh hưởng) + với e2e: `<bộ>_e2e`, `<bộ>_grep`, `<bộ>_files` cho bước playwright.
-    const scope = Object.fromEntries(e2eScope(files, base === "--stdin" ? "" : specDiff(base), { full }).map((s) => [s.name, s]));
+    const suites = e2eScope(files, base === "--stdin" ? "" : specDiff(base), { full }), scope = Object.fromEntries(suites.map((s) => [s.name, s]));
     const out = Object.keys(CHECKS).flatMap((n) => {
       const key = n.replace(/^e2e:/, ""), s = scope[n];
       return [`${key}=${names.includes(n)}`, ...(n.startsWith("e2e:")
         ? [`${key}_e2e=${Boolean(s && s.mode !== "none")}`, `${key}_grep=${s?.grep ?? ""}`, `${key}_files=${s?.files?.join(" ") ?? ""}`] : [])];
-    }).join("\n");
+    }).concat(`browser=${JSON.stringify(browserMatrix(suites))}`).join("\n");
     appendFileSync(process.env.GITHUB_OUTPUT, `${out}\n`);
     console.log(out);
   } else console.log(names.join("\n"));

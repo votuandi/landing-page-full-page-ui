@@ -49,8 +49,6 @@ for (const width of [390, 1440]) test(`t07 preset and theme swap at ${width}px`,
     if (theme === "t07") for (const section of layout.heights) expect(section.height).toBeGreaterThanOrEqual(width === 390 ? 844 : 900);
     expect(layout.primary).toBe(theme === "t07" ? "21 91 215" : "21 128 61");
     checks.push({ theme, ...layout });
-    const filename = theme === "t07" ? `after-${width}.jpg` : `theme-t15-${width}.jpg`;
-    await page.screenshot({ path: resolve(evidence, filename), fullPage: true, type: "jpeg", quality: 15, animations: "disabled" });
   }
   expect(errors).toEqual([]);
   expect(consoleMessages.filter((message) => message.includes("hydrated"))).toEqual([]);
