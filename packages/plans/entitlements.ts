@@ -3,7 +3,6 @@ import { featureDependencies, featureLabels, getPlan, isFeature, limitLabels, pl
 
 export const TRIAL_DAYS = 14;
 export const ENTITLEMENTS_TAG = "platform:entitlements";
-export const DISABLED_FEATURES_KEY = "features.disabled";
 
 const until = z.iso.datetime({ offset: true }).optional();
 const reason = z.string().trim().min(1).max(500);
@@ -11,7 +10,6 @@ export const featureOverrideSchema = z.object({ on: z.boolean(), until, reason }
 export const limitOverrideSchema = z.object({ add: z.number().int().min(0), until, reason });
 export const featureOverridesSchema = z.partialRecord(z.enum(Object.keys(featureLabels) as [Feature, ...Feature[]]), featureOverrideSchema);
 export const limitOverridesSchema = z.partialRecord(z.enum(Object.keys(limitLabels) as [LimitKey, ...LimitKey[]]), limitOverrideSchema);
-export const disabledFeaturesSchema = z.array(z.string()).transform(values => values.filter(isFeature));
 export type FeatureOverrides = z.infer<typeof featureOverridesSchema>;
 export type LimitOverrides = z.infer<typeof limitOverridesSchema>;
 
@@ -20,7 +18,8 @@ export type EntitlementSubject = Readonly<{
   planId: string; addons: readonly string[]; status: string; createdAt: Date;
   featureOverrides?: unknown; limitOverrides?: unknown;
 }>;
-export type EntitlementContext = Readonly<{ disabled?: readonly string[]; now?: Date }>;
+/** Platform-wide values (D19): kill switches and the trial length super admins can change; `TRIAL_DAYS` is the default. */
+export type EntitlementContext = Readonly<{ disabled?: readonly string[]; trialDays?: number; now?: Date }>;
 
 // Invalid entries are skipped one by one: bad JSON never unlocks anything and never hides valid overrides.
 function override<T extends { until?: string }>(raw: unknown, key: string, schema: z.ZodType<T>, now?: Date): T | undefined {
@@ -41,19 +40,19 @@ function validOverrides<K extends string, T extends { until?: string }>(raw: unk
 export const validFeatureOverrides = (raw: unknown): FeatureOverrides => validOverrides(raw, featureLabels, featureOverrideSchema);
 export const validLimitOverrides = (raw: unknown): LimitOverrides => validOverrides(raw, limitLabels, limitOverrideSchema);
 
-const inTrial = (site: EntitlementSubject, now: Date) =>
-  site.status === "trial" && now.getTime() < site.createdAt.getTime() + TRIAL_DAYS * 86_400_000;
+export const trialEnded = (site: Pick<EntitlementSubject, "status" | "createdAt">, now = new Date(), trialDays = TRIAL_DAYS) =>
+  site.status === "trial" && now.getTime() >= site.createdAt.getTime() + trialDays * 86_400_000;
 
-export function planGrant(site: EntitlementSubject, feature: Feature, now = new Date()): "plan" | "addon" | "trial" | undefined {
+export function planGrant(site: EntitlementSubject, feature: Feature, now = new Date(), trialDays = TRIAL_DAYS): "plan" | "addon" | "trial" | undefined {
   if (getPlan(site.planId)?.features.has(feature)) return "plan";
   if (site.addons.includes(feature)) return "addon";
-  if (inTrial(site, now) && plans.premium.features.has(feature)) return "trial";
+  if (site.status === "trial" && !trialEnded(site, now, trialDays) && plans.premium.features.has(feature)) return "trial";
 }
 
 function resolve(site: EntitlementSubject, feature: Feature, ctx: EntitlementContext, now: Date): boolean {
   if (site.status === "suspended" || ctx.disabled?.includes(feature)) return false;
   const forced = override(site.featureOverrides, feature, featureOverrideSchema, now);
-  return forced?.on ?? (planGrant(site, feature, now) !== undefined);
+  return forced?.on ?? (planGrant(site, feature, now, ctx.trialDays) !== undefined);
 }
 
 /** Kill switch → unexpired tenant override → plan + addons + trial; prerequisites must resolve too. */
