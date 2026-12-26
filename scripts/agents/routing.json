@@ -86,5 +86,18 @@
   "$codexEffort": "review = vòng 1 (soát cả PR); reReview = vòng > 1 (chỉ soát diff vòng sửa)",
 
   "branchType": { "E0": "chore", "E1": "refactor", "E14": "test" },
-  "authorOverride": { "E10-S09": "claude" }
+  "authorOverride": { "E10-S09": "claude" },
+
+  "$backlogPhases": "Thứ tự ưu tiên khi chạy `story.mjs next` và `list --todo`: local (hoàn thiện & test mọi tính năng trên local) → vps (thiết lập & kiểm thử trên VPS thật) → aws (phase tương lai khi cần scale lớn). Story không liệt kê mặc định thuộc local.",
+  "backlogPhases": {
+    "local": [
+      "E15-S03", "E15-S04", "E15-S05", "E15-S06", "E15-S08", "E15-S07",
+      "E11-S04",
+      "E16-S01", "E16-S02", "E16-S03", "E16-S04",
+      "E13-S01", "E13-S06", "E13-S03", "E13-S04", "E13-S02", "E13-S05",
+      "E14-S03", "E4-S11"
+    ],
+    "vps": ["E10-S06", "E10-S07", "E10-S08", "E14-S05"],
+    "aws": ["E10-S04"]
+  }
 }

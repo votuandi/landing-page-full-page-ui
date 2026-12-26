@@ -18,6 +18,24 @@ const routing = JSON.parse(readFileSync(process.env.ROUTING_FILE ?? join(here, "
 const storyNum = (id) => Number(id.split("-S")[1]);
 const epicOf = (id) => id.split("-")[0];
 
+const phaseOrder = Object.keys(routing.backlogPhases ?? { local: [], vps: [], aws: [] });
+function backlogMeta(id) {
+  const phases = routing.backlogPhases ?? {};
+  for (let p = 0; p < phaseOrder.length; p++) {
+    const phase = phaseOrder[p];
+    const idx = (phases[phase] ?? []).indexOf(id);
+    if (idx !== -1) return { phase, phaseRank: p, itemRank: idx };
+  }
+  return { phase: phaseOrder[0] ?? "local", phaseRank: 0, itemRank: Number.POSITIVE_INFINITY };
+}
+
+function orderByBacklog(list) {
+  return list
+    .map((item, originalIndex) => ({ item, originalIndex, ...backlogMeta(item.id) }))
+    .sort((a, b) => a.phaseRank - b.phaseRank || a.itemRank - b.itemRank || a.originalIndex - b.originalIndex)
+    .map((entry) => entry.item);
+}
+
 function slugify(text, maxWords = 5) {
   return text
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
@@ -161,6 +179,7 @@ function describe(story, stories) {
     checks: pnpm
       ? ["pnpm audit --prod --audit-level high", `pnpm turbo run typecheck lint test${build ? " build" : ""} --filter=...[${routing.base}]`]
       : ["yarn typecheck", "yarn lint", "yarn test", ...(build ? ["yarn build"] : [])],
+    phase: backlogMeta(story.id).phase,
     depStatus: deps,
     ready: deps.every((d) => d.done),
   };
@@ -278,7 +297,7 @@ function storyPhase(d) {
 
 function progress(target) {
   const all = [...stories.values()].map((s) => describe(s, stories));
-  const id = (target ?? git("branch", "--show-current").match(/E\d+-S\d+/)?.[0] ?? all.find((d) => !d.done && d.ready)?.id)?.toUpperCase();
+  const id = (target ?? git("branch", "--show-current").match(/E\d+-S\d+/)?.[0] ?? orderByBacklog(all).find((d) => !d.done && d.ready)?.id)?.toUpperCase();
   const history = historyBySize(all);
   const estimate = (d) => history[d.size || "M"].minutes;
 
@@ -346,7 +365,7 @@ if (cmd === "info") {
   writeFileSync(historyFile, `${JSON.stringify({ ...history, stories: [...history.stories, entry] }, null, 2)}\n`);
   console.log(JSON.stringify({ ...entry, next: regressionState() }));
 } else if (cmd === "next") {
-  const next = [...stories.values()].map((s) => describe(s, stories)).find((s) => !s.done && s.ready);
+  const next = orderByBacklog([...stories.values()].map((s) => describe(s, stories))).find((s) => !s.done && s.ready);
   if (!next) {
     console.error("Không còn story nào sẵn sàng (chưa xong và đủ phụ thuộc).");
     process.exit(1);
@@ -354,12 +373,13 @@ if (cmd === "info") {
   console.log(JSON.stringify(next, null, 2));
 } else if (cmd === "list") {
   const todoOnly = arg === "--todo";
-  for (const s of stories.values()) {
-    const d = describe(s, stories);
-    if (todoOnly && d.done) continue;
+  const described = [...stories.values()].map((s) => describe(s, stories));
+  const items = todoOnly ? orderByBacklog(described.filter((d) => !d.done)) : described;
+  for (const d of items) {
     const status = d.done ? "xong" : d.ready ? "sẵn sàng" : "chờ";
     const who = d.mode === "split" ? "codex+design" : d.author;
-    console.log(`${d.id.padEnd(7)} ${status.padEnd(8)} plan:${d.planMode.padEnd(11)} ${who.padEnd(12)} → review ${d.reviewer.padEnd(6)} ${d.size || "-"}  ${d.title}`);
+    const phaseTag = todoOnly ? `[${d.phase}]`.padEnd(8) : "";
+    console.log(`${d.id.padEnd(7)} ${phaseTag}${status.padEnd(8)} plan:${d.planMode.padEnd(11)} ${who.padEnd(12)} → review ${d.reviewer.padEnd(6)} ${d.size || "-"}  ${d.title}`);
   }
 } else if (cmd === "load") {
   // Ước lượng tải theo điểm: S=1, M=2, L=4. Plan: Claude viết = 1 điểm Claude (+0,3 Codex nếu có brief);
