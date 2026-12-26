@@ -37,6 +37,9 @@ const actions: Record<string, string> = {
   "customer.create": "Tạo customer", "customer.update": "Sửa customer", "customer.delete": "Xóa customer",
   "domain.add": "Thêm tên miền", "domain.check": "Yêu cầu kiểm tra tên miền", "domain.primary": "Đổi tên miền chính", "domain.remove": "Gỡ tên miền",
   "domain.verified": "Tên miền đã xác minh", "domain.active": "Tên miền hoạt động", "domain.error": "Tên miền lỗi",
+  "staff.invited": "Tạo tài khoản, gửi lời mời", "staff.invite_resent": "Gửi lại lời mời", "staff.password_reset": "Buộc đặt lại mật khẩu",
+  "staff.temp_password": "Tạo mật khẩu tạm", "staff.totp_removed": "Gỡ 2FA của tài khoản site", "staff.locked": "Khóa tài khoản site", "staff.unlocked": "Mở khóa tài khoản site",
+  "staff.owner_transferred": "Chuyển quyền chủ sở hữu", "siteUser.list": "Xem tài khoản của site",
   "platformAdmin.create": "Thêm super admin", "platformAdmin.lock": "Khóa super admin", "platformAdmin.resetTotp": "Đặt lại 2FA",
   "site.list": "Xem danh sách site", "site.view": "Xem chi tiết site", "customer.list": "Xem danh sách customer", "customer.view": "Xem customer", "audit.list": "Xem nhật ký",
 };

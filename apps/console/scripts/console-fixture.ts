@@ -51,6 +51,20 @@ async function main() {
       await db.tenant.createMany({ data: many });
       for (const tenant of many) await forTenant(db, tenant.id).site.create({ name: tenant.name, themeId: "t12", profile: { name: tenant.name } });
       process.stdout.write(site.id);
+    } else if (action === "accounts") {
+      // Site B with an owner, an admin using 2FA and two end customers; site A already uses owner@demo.vn.
+      const name = `[DỮ LIỆU MẪU] Site ${id}`, otherId = randomUUID();
+      await db.tenant.createMany({ data: [{ id, slug: "e15-" + id, name, planId: "premium", status: "active" },
+        { id: otherId, slug: "e15-a-" + id, name: `[DỮ LIỆU MẪU] Site A ${id}`, planId: "basic", status: "active" }] });
+      for (const tenantId of [id, otherId]) await forTenant(db, tenantId).site.create({ name, themeId: "t15", profile: { name } });
+      await forTenant(db, otherId).siteUser.create({ name: "Chủ site A", email: "owner@demo.vn", role: "owner", status: "active" });
+      const users = forTenant(db, id).siteUser;
+      await users.create({ name: "Bàn Giao", username: "e15_admin", role: "owner", status: "active", passwordHash: "unused" });
+      await users.create({ name: "Trần Bình", email: "binh@demo.vn", role: "admin", status: "active", passwordHash: "unused", totpSecret: "unused" });
+      for (const phone of ["0900000001", "0900000002"]) await users.create({ name: "Khách riêng tư", phone, role: "client", status: "active" });
+    } else if (action === "accountState") {
+      process.stdout.write(JSON.stringify(await forTenant(db, id).siteUser.list({ where: { role: { not: "client" } }, orderBy: { createdAt: "asc" },
+        select: { name: true, role: true, status: true, mustChangePassword: true } })));
     } else if (action === "siteState") {
       const tenant = await db.tenant.findUniqueOrThrow({ where: { id }, select: { slug: true, status: true, planId: true, planExpiresAt: true,
         customer: { select: { name: true } }, siteUsers: { select: { username: true } },
