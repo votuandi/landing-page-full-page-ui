@@ -35,6 +35,7 @@ export function Pagination({ path, filters, page, pages }: { path: string; filte
 const actions: Record<string, string> = {
   "tenant.plan.change": "Đổi gói, tính năng, quyền hoặc trạng thái", "tenant.customer.change": "Đổi customer của site", "tenant.suspend.expired": "Tự tạm ngưng vì quá hạn",
   "tenant.renewal.reminded": "Nhắc gia hạn", "site.subdomain.change": "Đổi subdomain", "site.subdomain.expired": "Gỡ subdomain cũ hết hạn chuyển hướng",
+  "platform.setting.update": "Sửa cấu hình nền tảng",
   "customer.create": "Tạo customer", "customer.update": "Sửa customer", "customer.delete": "Xóa customer",
   "domain.add": "Thêm tên miền", "domain.check": "Yêu cầu kiểm tra tên miền", "domain.primary": "Đổi tên miền chính", "domain.remove": "Gỡ tên miền",
   "domain.verified": "Tên miền đã xác minh", "domain.active": "Tên miền hoạt động", "domain.error": "Tên miền lỗi",

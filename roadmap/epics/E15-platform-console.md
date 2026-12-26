@@ -115,9 +115,9 @@ xử lý sự cố và vận hành linh hoạt.
     Key không có trong code bị bỏ qua và ghi log.
   - Lưu → `AuditLog` (giá trị cũ/mới) + invalidate `platform:settings`; nếu đổi kill switch → thêm `platform:entitlements`.
 - **AC**:
-  - [ ] Bật kill switch `tiktok` → section TikTok biến mất trên mọi site ≤ 60 s; tắt → hiện lại, override của tenant không vượt được kill switch.
-  - [ ] Bật bảo trì → CMS site chỉ đọc (Server Action ghi trả 503 kèm thông báo tiếng Việt); console không bị ảnh hưởng.
-  - [ ] Giá trị sai schema → không lưu, báo lỗi theo trường.
+  - [x] Bật kill switch `tiktok` → section TikTok biến mất trên mọi site ≤ 60 s; tắt → hiện lại, override của tenant không vượt được kill switch.
+  - [x] Bật bảo trì → CMS site chỉ đọc (Server Action ghi trả 503 kèm thông báo tiếng Việt); console không bị ảnh hưởng.
+  - [x] Giá trị sai schema → không lưu, báo lỗi theo trường.
 - Phụ thuộc: S02, E6-S02, E7-S03 · Agent: Codex · Cỡ: M
 
 ### E15-S07 · Ghost login vào CMS site

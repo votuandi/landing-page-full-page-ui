@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import pg from "pg";
 import { createPlatformDb } from "../client.ts";
 import { forPlatform } from "../repository.ts";
 
@@ -66,7 +67,11 @@ test("monitor commits current assignments and separate audited warnings", { skip
   await db.platformAdmin.createMany({ data: adminIds.map((id, index) => ({
     id, email: id + "@example.com", passwordHash: "x", name: "Test", status: index ? "disabled" as const : "active" as const,
   })) });
-  const admins = await monitor.admins(tenantId);
+  // platformSettings.int.test.ts sets the global alert emails while it holds this lock.
+  const lock = new pg.Client({ connectionString: process.env.PLATFORM_DATABASE_URL });
+  await lock.connect();
+  await lock.query("SELECT pg_advisory_lock(1506)");
+  const admins = await monitor.admins(tenantId).finally(() => lock.end());
   assert.deepEqual(admins.filter(a => adminIds.includes(a.id)).map(a => a.email), [adminIds[0] + "@example.com"]);
   assert.ok(await db.auditLog.count({ where: { tenantId, action: "domain.admins" } }));
 

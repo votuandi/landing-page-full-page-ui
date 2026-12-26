@@ -63,6 +63,9 @@ importers:
       '@solar/plans':
         specifier: workspace:*
         version: link:../../packages/plans
+      '@solar/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@solar/presets':
         specifier: workspace:*
         version: link:../../packages/presets
@@ -154,6 +157,9 @@ importers:
       '@solar/plans':
         specifier: workspace:*
         version: link:../../packages/plans
+      '@solar/platform':
+        specifier: workspace:*
+        version: link:../../packages/platform
       '@solar/themes':
         specifier: workspace:*
         version: link:../../packages/themes
@@ -521,6 +527,9 @@ importers:
       '@solar/plans':
         specifier: workspace:*
         version: link:../plans
+      '@solar/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@solar/presets':
         specifier: workspace:*
         version: link:../presets
@@ -624,6 +633,31 @@ importers:
       eslint:
         specifier: 9.39.5
         version: 9.39.5(jiti@2.7.0)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+
+  packages/platform:
+    dependencies:
+      '@solar/plans':
+        specifier: workspace:*
+        version: link:../plans
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@solar/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 20.19.37
+        version: 20.19.37
+      eslint:
+        specifier: 9.39.5
+        version: 9.39.5(jiti@2.7.0)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3

@@ -283,6 +283,11 @@ async function main() {
         const raw = new URL((job!.payload as { url: string }).url).searchParams.get("token")!;
         process.stdout.write(raw);
       } finally { await runtime.$disconnect(); }
+    } else if (action === "maintenance-on") {
+      const value = { enabled: true, ...(process.argv[3] ? { message: process.argv[3] } : {}) };
+      await db.platformSetting.upsert({ where: { key: "cms.maintenance" }, create: { key: "cms.maintenance", value }, update: { value } });
+    } else if (action === "maintenance-off") {
+      await db.platformSetting.deleteMany({ where: { key: "cms.maintenance" } });
     } else throw new Error("Unknown fixture action");
   } finally { await db.$disconnect(); }
 }

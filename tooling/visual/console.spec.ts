@@ -8,7 +8,7 @@ const id = randomUUID();
 const email = `actor-${id}@example.test`;
 const password = `E2e!${randomUUID()}`;
 
-function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate" | "sites" | "siteState" | "accounts" | "accountState" | "features" | "featureState") {
+function fixture(action: "create" | "cleanup" | "expire" | "assertDenied" | "site" | "domains" | "cloudflare" | "dnsError" | "activate" | "sites" | "siteState" | "accounts" | "accountState" | "features" | "featureState" | "settings" | "settingState" | "settingsCleanup") {
   return execFileSync("pnpm", ["--filter", "console", "exec", "tsx", "scripts/console-fixture.ts", action, id], {
     cwd: __dirname, env: { ...process.env, FIXTURE_PASSWORD: password },
   }).toString().trim();
@@ -698,4 +698,147 @@ test("E15-S05 390px và tắt JavaScript", async ({ page, context, browser }) =>
     } finally { await plain.close(); }
     expect(errors).toEqual([]);
   } finally { fixture("cleanup"); }
+});
+
+const settingState = () => JSON.parse(fixture("settingState")) as Record<string, any>;
+
+test("E15-S06 cấu hình nền tảng", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  fixture("create");
+  try {
+    fixture("features");
+    fixture("settings");
+    await enter(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("link", { name: "Cấu hình nền tảng", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Cấu hình nền tảng" })).toBeVisible();
+    const group = (key: string, tab = page) => tab.locator(`[data-setting="${key}"]`);
+    const save = (key: string, tab = page) => group(key, tab).getByRole("button", { name: "Lưu", exact: true }).click();
+    const saved = (key: string) => expect(group(key).getByRole("status").filter({ hasText: "Đã lưu cấu hình." })).toBeVisible();
+    const toggle = async (key: string, name: string) => {
+      const control = group(key).getByRole("switch", { name, exact: true });
+      // Fields stay disabled until React is ready, and `press` does not wait for that.
+      await expect(control).toBeEnabled();
+      const before = await control.isChecked();
+      await control.press("Space");
+      await expect(control).toBeChecked({ checked: !before });
+    };
+    /** Runs `work` and answers the confirm dialog it opens; returns the dialog text. */
+    async function confirming(accept: boolean, work: () => Promise<void>) {
+      const text = page.waitForEvent("dialog").then(async dialog => {
+        const message = dialog.message();
+        await (accept ? dialog.accept() : dialog.dismiss());
+        return message;
+      });
+      await work();
+      return text;
+    }
+
+    await test.step("kill switch: hủy xác nhận không lưu, đồng ý thì tắt trên mọi site", async () => {
+      await toggle("features.disabled", "TikTok");
+      expect(await confirming(false, () => save("features.disabled"))).toContain("TikTok");
+      expect(settingState()).toEqual({});
+      await confirming(true, () => save("features.disabled"));
+      await saved("features.disabled");
+      expect(settingState()["features.disabled"]).toEqual(["tiktok"]);
+      const other = await page.context().newPage();
+      await other.goto(`/site/${id}/tinh-nang`);
+      await expect(cell(other, '[data-feature="tiktok"]', "effective")).toContainText("Tắt toàn nền tảng");
+      await other.close();
+    });
+
+    await test.step("bật bảo trì không khóa console: vẫn lưu nhóm khác và tắt được", async () => {
+      await toggle("cms.maintenance", "Bật chế độ bảo trì");
+      await group("cms.maintenance").getByLabel("Thông báo cho người dùng").fill("Đang nâng cấp tới 22 giờ.");
+      await confirming(true, () => save("cms.maintenance"));
+      await saved("cms.maintenance");
+      expect(settingState()["cms.maintenance"]).toEqual({ enabled: true, message: "Đang nâng cấp tới 22 giờ." });
+      await group("site.defaults").getByLabel("Số ngày dùng thử").fill("30");
+      await group("site.defaults").getByLabel("Gói mặc định").selectOption("pro");
+      await save("site.defaults");
+      await saved("site.defaults");
+      expect(settingState()["site.defaults"]).toEqual({ trialDays: 30, planId: "pro" });
+      await group("site.defaults").getByLabel("Số ngày dùng thử").fill("3");
+      expect(await confirming(false, () => save("site.defaults"))).toContain("từ 30 xuống 3");
+      expect(settingState()["site.defaults"].trialDays).toBe(30);
+      await toggle("cms.maintenance", "Bật chế độ bảo trì");
+      await save("cms.maintenance");
+      await expect.poll(() => settingState()["cms.maintenance"].enabled).toBe(false);
+    });
+
+    await test.step("sai schema: báo lỗi ở đúng trường, không lưu", async () => {
+      const trial = group("site.defaults").getByLabel("Số ngày dùng thử");
+      await trial.fill("0");
+      await expect(trial).toHaveAttribute("aria-invalid", "true");
+      await expect(group("site.defaults").getByRole("button", { name: "Lưu", exact: true })).toBeDisabled();
+      const link = group("email.offers").getByRole("group", { name: "Zoho Mail" }).getByLabel("Link đối tác");
+      await link.fill("http://example.com/doi-tac");
+      await expect(link).toHaveAttribute("aria-invalid", "true");
+      await expect(group("email.offers").getByRole("button", { name: "Lưu", exact: true })).toBeDisabled();
+      const state = settingState();
+      expect(state["site.defaults"].trialDays).toBe(30);
+      expect(state).not.toHaveProperty(["email.offers"]);
+      await link.fill("https://example.com/doi-tac");
+      await group("email.offers").getByRole("group", { name: "Zoho Mail" }).getByLabel("Giá tham khảo (đ/người/tháng)").fill("25000");
+      await save("email.offers");
+      await saved("email.offers");
+      expect(settingState()["email.offers"]).toEqual({
+        zoho: { monthlyPrice: 25000, affiliateUrl: "https://example.com/doi-tac" }, google: { monthlyPrice: null }, setupFee: null });
+    });
+
+    await test.step("hai tab: tab cũ không ghi đè", async () => {
+      await page.goto("/cau-hinh");
+      const old = await page.context().newPage();
+      await old.goto("/cau-hinh");
+      await group("ops.alerts").getByLabel("Telegram chat ID").fill("-1001234567890");
+      await save("ops.alerts");
+      await saved("ops.alerts");
+      await group("ops.alerts", old).getByLabel("Telegram chat ID").fill("-100999999999");
+      await save("ops.alerts", old);
+      await expect(group("ops.alerts", old).getByRole("alert")).toContainText("vừa được người khác thay đổi");
+      expect(settingState()["ops.alerts"]).toEqual({ emails: [], telegramChatId: "-1001234567890" });
+      await old.close();
+      // The saving tab holds the new version, so a second save there is not stale.
+      await group("ops.alerts").getByLabel("Telegram chat ID").fill("-1001234567891");
+      await save("ops.alerts");
+      await expect.poll(() => settingState()["ops.alerts"].telegramChatId).toBe("-1001234567891");
+    });
+
+    await test.step("bật lại tính năng, tải lại vẫn đúng, nhật ký ghi lại", async () => {
+      await page.reload();
+      await expect(group("features.disabled").getByRole("switch", { name: "TikTok", exact: true })).toBeChecked();
+      await toggle("features.disabled", "TikTok");
+      await save("features.disabled");
+      await saved("features.disabled");
+      expect(settingState()["features.disabled"]).toEqual([]);
+      await page.goto("/nhat-ky?action=platform.setting");
+      await expect(page.locator('[data-audit="platform.setting.update"]').first()).toContainText("Sửa cấu hình nền tảng");
+      await page.locator('[data-audit="platform.setting.update"]').first().locator("summary").click();
+      await expect(page.locator('[data-audit="platform.setting.update"]').first()).toContainText("features.disabled");
+    });
+    expect(errors).toEqual([]);
+  } finally { fixture("settingsCleanup"); fixture("cleanup"); }
+});
+
+test("E15-S06 390px, 1440px, bàn phím và axe", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  fixture("create");
+  try {
+    fixture("settings");
+    await enter(page);
+    await page.goto("/cau-hinh");
+    const tiktok = page.getByRole("switch", { name: "TikTok", exact: true });
+    await expect(tiktok).toBeEnabled();
+    await tiktok.press("Space");
+    await expect(tiktok).toBeChecked();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("nextjs-portal").analyze();
+      expect(violations.map(item => [item.id, item.nodes.map(node => node.target)])).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  } finally { fixture("settingsCleanup"); fixture("cleanup"); }
 });

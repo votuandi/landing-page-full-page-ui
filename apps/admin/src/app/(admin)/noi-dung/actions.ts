@@ -18,7 +18,7 @@ export const saveCollection = action("content.edit", saveCollectionSchema, refre
 export const duplicateCollection = action("content.edit", collectionIdSchema, refresh(handlers.duplicate));
 export const removeCollection = action("content.edit", collectionIdSchema, refresh(handlers.remove));
 export const sortCollection = action("content.edit", reorderCollectionSchema, refresh(handlers.reorder));
-export const previewProductCsv = action("content.edit", productCsvSchema, productCsvHandlers.preview);
+export const previewProductCsv = action("content.edit", productCsvSchema, productCsvHandlers.preview, { duringMaintenance: true });
 export const importProductCsv = action("content.edit", productCsvSchema, async (input, context) => {
   const result = await productCsvHandlers.import(input, context);
   if (result.ok) revalidatePath("/noi-dung/san-pham");

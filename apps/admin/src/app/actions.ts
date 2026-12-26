@@ -40,19 +40,19 @@ export const loginAction = action("public", z.object({ identifier, password }), 
     redirect("/dang-nhap?buoc=totp");
   }
   return finish(result);
-});
+}, { duringMaintenance: true });
 export const loginTotpAction = action("public", z.object({ code: z.string().trim().min(1).max(20) }), async (input, context) => {
   const pending = await readChallenge(context, "login");
   if (!pending?.identifier || !pending.password) throw new AccountInputError("Yêu cầu đã hết hạn. Vui lòng đăng nhập lại.");
   return finish(await getRuntime().realm.login({ identifier: pending.identifier, password: pending.password, totp: input.code, tenantId: context.tenantId, ...await requestInfo() }));
-});
+}, { duringMaintenance: true });
 export const logoutAction = action("session", empty, async (_input, context) => {
   const { realm } = getRuntime(), jar = await cookies();
   await realm.logout(jar.get(realm.cookieOptions().name)?.value, { tenantOfHost: context.tenantId });
   jar.set({ ...realm.cookieOptions(), value: "", maxAge: 0 });
   await clearChallenge();
   redirect("/dang-nhap");
-});
+}, { duringMaintenance: true });
 export const changePasswordAction = action("account.password", z.object({ current: password.optional(), next: password, confirm: password }), async (input, context) => {
   if (input.next !== input.confirm) throw new AccountInputError("Hai mật khẩu mới chưa khớp");
   const { checkPasswordPolicy } = await import("@solar/auth");
@@ -67,7 +67,7 @@ export const forgotPasswordAction = action("public", z.object({ identifier }), a
 }));
 export const requestMagicAction = action("public", z.object({ identifier }), async (input, context) => ({
   ok: true, message: await service().requestLink(context.tenantId, input.identifier, "magic_link", await origin(context), (await requestInfo()).ip),
-}));
+}), { duringMaintenance: true });
 export const resetPasswordAction = action("public", z.object({ token, next: password, confirm: password }), async (input, context) => {
   if (input.next !== input.confirm) throw new AccountInputError("Hai mật khẩu mới chưa khớp");
   await service().setPassword(context.tenantId, input.token, input.next, "reset_password", (await requestInfo()).ip);
@@ -87,12 +87,12 @@ export const magicLoginAction = action("public", z.object({ token, code }), asyn
     redirect("/dang-nhap?buoc=magic-totp");
   }
   return finish(result);
-});
+}, { duringMaintenance: true });
 export const magicTotpAction = action("public", z.object({ code: z.string().trim().min(1).max(20) }), async (input, context) => {
   const pending = await readChallenge(context, "magic");
   if (!pending?.token) throw new AccountInputError("Yêu cầu đã hết hạn. Vui lòng yêu cầu link mới.");
   return finish(await service().redeemMagic(context.tenantId, pending.token, input.code, await requestInfo()));
-});
+}, { duringMaintenance: true });
 export const beginTotpAction = action("account.totp", empty, async (_input, context) => {
   const pending = await getRuntime().realm.beginTotp(context.session!);
   await saveChallenge(context, "totp-setup", { secret: pending.secret, sessionId: context.session!.id });

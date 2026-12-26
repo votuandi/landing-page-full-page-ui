@@ -64,3 +64,13 @@ Console không xem được mật khẩu của khách. Link và mật khẩu t�
 Mở **Site**, chọn site rồi vào **Tính năng & quyền**. “Theo gói” gồm cả tính năng thêm và dùng thử. “Hiệu lực” tính cả trạng thái site, lệnh tắt toàn nền tảng, thời hạn và tính năng phụ thuộc. Chọn **Chỉnh** để bật hoặc tắt riêng, ghi lý do tối đa 500 ký tự. Hạn mới tính hết ngày theo giờ Việt Nam. Để trống nếu không giới hạn. Chọn **Mặc định theo gói** để xóa ngoại lệ. Giới hạn cho phép cộng từ 1 đến 9999, nhập 0 hoặc để trống để xóa mức cộng.
 
 Trong **Quyền trong CMS**, chọn quyền cần tắt cho mọi vai trò, kể cả ghost. Bỏ chọn chỉ khôi phục quyền vốn có của vai trò. Khi tắt **Đổi mật khẩu**, người dùng có mật khẩu tạm sẽ không thể hoàn tất đăng nhập. Lý do thay đổi quyền là tùy chọn và chỉ lưu trong nhật ký. Mỗi lần thay đổi đều ghi nhật ký và yêu cầu làm mới cache của site. Nếu tab đã cũ, kiểm tra lại dữ liệu hiện tại trước khi lưu.
+
+## Cấu hình nền tảng (E15-S06)
+
+Mở **Cấu hình nền tảng** (`/cau-hinh`). Mỗi nhóm lưu riêng, được ghi vào nhật ký kèm giá trị trước và sau.
+
+- **Tắt khẩn cấp tính năng**: tắt trên mọi site, kể cả site được bật riêng. Có hiệu lực trong khoảng một phút, dữ liệu được giữ nguyên.
+- **Bảo trì CMS**: người dùng CMS vẫn xem được nhưng không lưu được. Website của khách và console không bị ảnh hưởng.
+- **Mặc định khi tạo site**: số ngày dùng thử áp dụng cho mọi site đang dùng thử. Gói mặc định dành cho màn hình tạo site.
+- **Email theo tên miền**: giá tham khảo, link đối tác và phí cài đặt hộ.
+- **Kênh cảnh báo vận hành**: email nhận cảnh báo lỗi tên miền, thay cho việc gửi tới mọi super admin. Telegram chat ID mới chỉ được lưu, chưa gửi tin.

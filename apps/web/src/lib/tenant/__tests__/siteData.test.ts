@@ -26,7 +26,7 @@ test("font override needs entitlement including live kill switch", async () => {
   const row = await repo().site.first({ include: { tenant: true } }); assert.ok(row);
   const font = { sans: "Manrope" };
   for (const [planId, disabled, expected] of [["basic", [], undefined], ["premium", ["themeOverride"], undefined], ["premium", [], font]] as const) {
-    const site = await createSiteData(() => repo({ site: { first: async () => ({ ...row, themeOverrides: { font }, tenant: { ...row.tenant, planId } }) } }), async () => disabled).loadTenantSite(tenantId, siteId);
+    const site = await createSiteData(() => repo({ site: { first: async () => ({ ...row, themeOverrides: { font }, tenant: { ...row.tenant, planId } }) } }), async () => ({ disabled })).loadTenantSite(tenantId, siteId);
     assert.deepEqual(site?.font, expected);
   }
 });
@@ -41,7 +41,7 @@ test("overrides ignored without themeOverride", async () => {
   const row = await repo().site.first({}); assert.ok(row);
   const themeOverrides = { colors: { light: { primary: "0 0 0" } } };
   for (const [planId, disabled, expected] of [["basic", [], {}], ["premium", ["themeOverride"], {}], ["premium", [], themeOverrides]] as const) {
-    const result = await createSiteData(() => repo({ site: { first: async () => ({ ...row, themeOverrides, tenant: { planId, addons: [], status: "active", createdAt: new Date("2026-01-01"), featureOverrides: {}, limitOverrides: {} } }) } }), async () => disabled).loadTenantSite(tenantId, siteId);
+    const result = await createSiteData(() => repo({ site: { first: async () => ({ ...row, themeOverrides, tenant: { planId, addons: [], status: "active", createdAt: new Date("2026-01-01"), featureOverrides: {}, limitOverrides: {} } }) } }), async () => ({ disabled })).loadTenantSite(tenantId, siteId);
     assert.deepEqual(result?.overrides, expected);
   }
 });
@@ -115,7 +115,7 @@ test("published loader scopes page and content to site/page, ignores draft and f
 test("site entitlements follow D19: plan downgrade, addons, overrides and platform kill switch", async () => {
   const good = await repo().site.first({}) as unknown as { tenant: object };
   const load = (tenant: object, disabled: string[] = []) => createSiteData(() => repo({ site: { first: async () => ({ ...good, tenant: { ...good.tenant, ...tenant } }) } }),
-    async () => disabled).loadTenantSite(tenantId, siteId).then((site) => siteCanUse(site!));
+    async () => ({ disabled })).loadTenantSite(tenantId, siteId).then((site) => siteCanUse(site!));
   assert.equal((await load({}))("shorts"), true);
   assert.equal((await load({ planId: "pro" }))("shorts"), false, "downgrade hides premium sections");
   assert.equal((await load({ planId: "pro", addons: ["shorts"] }))("shorts"), true, "addons extend the plan (D8)");
@@ -181,7 +181,7 @@ test("process cache dedupes pages/sites and keeps platform kill switches indepen
   const { createMemoryCache, tenantTag, pageTag } = await import("@solar/cache");
   const memory = createMemoryCache(); let disabled: string[] = [], pageReads = 0;
   const repository = repo({ page: { first: async () => { pageReads++; return { id: "page", title: { vi: "VI" }, sections: [] }; } } });
-  const data = createSiteData(() => repository, async () => disabled, memory);
+  const data = createSiteData(() => repository, async () => ({ disabled }), memory);
   await data.loadPublishedPage(tenantId, siteId, ""); await data.loadPublishedPage(tenantId, siteId, "");
   assert.equal(pageReads, 1);
   await memory.invalidate([pageTag(tenantId, "")]); await data.loadPublishedPage(tenantId, siteId, ""); assert.equal(pageReads, 2);

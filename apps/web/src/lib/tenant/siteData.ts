@@ -1,21 +1,23 @@
 import { cached, cacheKey, tenantTag, siteTag, pageTag, type ContentCache } from "@solar/cache";
 import { cache } from "react";
 import { pageTypeOfRoute, parsePageSettings } from "@solar/presets";
-import { forTenant, withTenantTransaction, loadDisabledFeatures, parseAbTest, type TenantRepo } from "@solar/db";
+import { forTenant, withTenantTransaction, loadRuntimeSettings, parseAbTest, type TenantRepo } from "@solar/db";
 import { getTheme, themes } from "@solar/themes";
 import { ThemeOverridesSchema, validateBrandOverrides } from "@solar/tokens";
-import { canUse, disabledFeaturesSchema, themeAllowed, type EntitlementSubject } from "@solar/plans";
+import { canUse, themeAllowed, type EntitlementSubject } from "@solar/plans";
 import { migrateSectionData, pageConfigSchema, pageSectionSchema, sectionRegistry, siteWidgetsSchema } from "@solar/sections";
 import { getWebDb } from "./db";
 import { parseContent, profileSchema, seoSchema, text } from "./contentSchemas";
 import { normalizeHost } from "./host";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export type SiteEntitlements = EntitlementSubject & { disabled: readonly string[] };
+/** The tenant fields plus the platform values of D19, so the same object is also the `EntitlementContext`. */
+export type SiteEntitlements = EntitlementSubject & PlatformEntitlements;
+export type PlatformEntitlements = { disabled: readonly string[]; trialDays?: number };
 // D19 for every render/API entry point: kill switch → tenant override → plan + addons + trial.
-export const siteCanUse = (site: { entitlements: SiteEntitlements }) => canUse(site.entitlements, { disabled: site.entitlements.disabled });
+export const siteCanUse = (site: { entitlements: SiteEntitlements }) => canUse(site.entitlements, site.entitlements);
 export type PageSnapshot = <T>(tenantId: string, work: (repo: TenantRepo) => Promise<T>) => Promise<T>;
-export function createSiteData(repository: (tenantId: string) => TenantRepo, loadDisabled: () => Promise<readonly string[]> = async () => [], contentCache?: Pick<ContentCache, "cached">,
+export function createSiteData(repository: (tenantId: string) => TenantRepo, loadPlatform: () => Promise<PlatformEntitlements> = async () => ({ disabled: [] }), contentCache?: Pick<ContentCache, "cached">,
   snapshot: PageSnapshot = (tenantId, work) => withTenantTransaction(getWebDb(), tenantId, work, { isolationLevel: "RepeatableRead" })) {
   async function loadTenantSite(tenantId: string, siteId: string, preview = false) {
     if (!uuid.test(tenantId) || !uuid.test(siteId)) return null;
@@ -92,9 +94,9 @@ export function createSiteData(repository: (tenantId: string) => TenantRepo, loa
       // A failed primary still identifies the draft's origin. Never share that snapshot with published routes.
       const site = preview ? await loadTenantSite(tenantId, siteId, true)
         : await read(() => loadTenantSite(tenantId, siteId), cacheKey({ siteId, locale: "vi", mode: "published", parts: ["site", tenantId] }), [tenantTag(tenantId), siteTag(tenantId)]);
-      // Platform kill switches must not be embedded in a tenant's long-lived site entry.
+      // Platform values must not be embedded in a tenant's long-lived site entry.
       if (!site) return null;
-      const result = { ...site, entitlements: { ...site.entitlements, disabled: disabledFeaturesSchema.parse(await loadDisabled()) } };
+      const result = { ...site, entitlements: { ...site.entitlements, ...await loadPlatform() } };
       const allowed = siteCanUse(result)("themeOverride");
       return { ...result, overrides: allowed ? result.overrides : {}, font: allowed ? result.overrides.font : undefined };
     },
@@ -104,9 +106,9 @@ export function createSiteData(repository: (tenantId: string) => TenantRepo, loa
   };
 }
 export const tenantRepository = (tenantId: string) => forTenant(getWebDb(), tenantId);
-// Nothing publishes `platform:entitlements` yet (console E15); a short TTL keeps the kill switch effective within a minute.
+// The console publishes `platform:entitlements` on every change (E15-S06); the TTL still bounds the delay if that job is late.
 export const KILL_SWITCH_TTL_MS = 60_000;
-const data = createSiteData(tenantRepository, cache(() => cached(() => loadDisabledFeatures(getWebDb()), { keyParts: ["disabled"], tags: ["platform:entitlements"], ttlMs: KILL_SWITCH_TTL_MS })), { cached });
+const data = createSiteData(tenantRepository, cache(() => cached(async () => { const { disabled, trialDays } = await loadRuntimeSettings(getWebDb()); return { disabled, trialDays }; }, { keyParts: ["platform-entitlements"], tags: ["platform:entitlements"], ttlMs: KILL_SWITCH_TTL_MS })), { cached });
 export function selectSiteLocale(locales: ("vi" | "en")[], defaultLocale: string, requested?: string) {
   if ((requested === "vi" || requested === "en") && locales.includes(requested)) return requested;
   return locales.includes(defaultLocale as "vi" | "en") ? defaultLocale as "vi" | "en" : locales[0] ?? "vi";

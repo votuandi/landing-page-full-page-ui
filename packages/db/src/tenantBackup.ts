@@ -8,7 +8,7 @@ import { collectionRepository, publishItemMedia } from "./collectionWrite.ts";
 import { createTenantRepo } from "./repository.ts";
 import { publishMedia } from "./media.ts";
 import { siteProfileMediaIds } from "./siteProfile.ts";
-import { checkConnection, loadDisabledFeatures, platformClient, type Db, type PlatformDb } from "./client.ts";
+import { checkConnection, loadRuntimeSettings, platformClient, type Db, type PlatformDb } from "./client.ts";
 import { withTenantTransaction } from "./tenantTransaction.ts";
 import { assertRefsBelongToTenant, CrossTenantRefError } from "./refs.ts";
 import { Prisma } from "../generated/client.ts";
@@ -125,7 +125,7 @@ export async function restoreTenant(db: PlatformDb, storage: BackupStorage, raw:
   if (await client.tenant.findUnique({ where: { slug: input.slug }, select: { id: true } })) throw new TenantBackupError("Tên website đã tồn tại", 409);
   const tenantId = randomUUID(), mapped = remapBackup(bundle, tenantId), copied: string[] = [];
   const referenced = backupMediaReferenceIds(bundle), skippedIds = new Set<string>(), driver = routing?.driver ?? defaultDriver();
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   try {
     // Variants are separate stored files too; only keys owned by the source tenant may be read.
     for (const media of bundle.media) {
@@ -159,7 +159,7 @@ export async function restoreTenant(db: PlatformDb, storage: BackupStorage, raw:
     }
     await client.$transaction(async tx => {
       const tenant = await tx.tenant.create({ data: { id: tenantId, slug: input.slug, name: input.name ?? mapped.site.name, planId: input.planId, status: "trial", storageDriver: driver } });
-      const can = canUse(tenant, { disabled });
+      const can = canUse(tenant, settings);
       const preset = getPreset(mapped.site.presetId ?? mapped.site.themeId);
       if (!preset) throw new TenantBackupError("Bản sao lưu chứa preset không hợp lệ");
       const baseline = presetStructure(preset, can);

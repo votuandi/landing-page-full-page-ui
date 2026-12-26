@@ -34,6 +34,7 @@
     "@solar/sections": "workspace:*",
     "@solar/presets": "workspace:*",
     "@solar/plans": "workspace:*",
+    "@solar/platform": "workspace:*",
     "@solar/storage": "workspace:*"
   },
   "devDependencies": {

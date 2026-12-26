@@ -25,7 +25,7 @@ export function createAbViewHandler(deps: {
     try {
       const site = await deps.loadSite(tenantId, siteId);
       if (!site) return missing();
-      try { assertCan(site.entitlements, "abTest", { disabled: site.entitlements.disabled }); }
+      try { assertCan(site.entitlements, "abTest", site.entitlements); }
       catch (error) { return entitlementResponse(error); }
       return await deps.record(tenantId, siteId, parsed.data.t, parsed.data.v) ? new Response(null, { status: 204 }) : missing();
     } catch (error) {

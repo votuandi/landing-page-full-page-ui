@@ -69,7 +69,7 @@ export function createTenantLeadHandler({ loadSite, saveLead, limiter, abTest, v
     try { site = await loadSite(tenantId, siteId); } catch (error) { return unavailable(error, tenantId, siteId); }
     if (!site) return json({ ok: false, message: "Không tìm thấy website" }, 404);
     try {
-      for (const feature of leadFeatures(fields)) assertCan(site.entitlements, feature, { disabled: site.entitlements.disabled });
+      for (const feature of leadFeatures(fields)) assertCan(site.entitlements, feature, site.entitlements);
     } catch (error) { return entitlementResponse(error); }
 
     const parsed = parseLead(fields);
@@ -82,9 +82,9 @@ export function createTenantLeadHandler({ loadSite, saveLead, limiter, abTest, v
 
     try {
       const kinds: ChannelKind[] = ["email", "telegram"];
-      if (can(site.entitlements, "leadWebhook", { disabled: site.entitlements.disabled })) kinds.push("webhook", "google_sheets");
+      if (can(site.entitlements, "leadWebhook", site.entitlements)) kinds.push("webhook", "google_sheets");
       const input = toLeadInput(parsed.lead);
-      if (abTest && parsed.lead.page && can(site.entitlements, "abTest", { disabled: site.entitlements.disabled })) {
+      if (abTest && parsed.lead.page && can(site.entitlements, "abTest", site.entitlements)) {
         // Attribution is optional: a broken test lookup must never discard a valid lead.
         try {
           const slug = parsed.lead.page.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "");

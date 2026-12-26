@@ -1,5 +1,5 @@
 import { deniedPermissions, PERMISSION_AREAS, PERMISSION_LABELS } from "@solar/auth";
-import { loadDisabledFeatures, type SiteSummary } from "@solar/db";
+import { loadRuntimeSettings, type SiteSummary } from "@solar/db";
 import {
   FEATURES, featureLabels, getPlan, limit, limitLabels, planGrant, PLAN_IDS, plans,
   validFeatureOverrides, validLimitOverrides, type LimitKey,
@@ -103,7 +103,7 @@ export default async function SiteFeatures({ params, searchParams }: { params: P
   const actorId = session.accountId!, { id } = await params, { repo, db } = getRuntime();
   const site = await repo.sites.get({ actorId, tenantId: id });
   if (!site) notFound();
-  const [email, disabled, query] = await Promise.all([actorEmail(actorId), loadDisabledFeatures(db), searchParams]);
+  const [email, settings, query] = await Promise.all([actorEmail(actorId), loadRuntimeSettings(db), searchParams]);
   const now = new Date(), plan = getPlan(site.planId);
   const features = validFeatureOverrides(site.featureOverrides), limits = validLimitOverrides(site.limitOverrides);
   return <Shell current="Site" email={email}>
@@ -120,7 +120,7 @@ export default async function SiteFeatures({ params, searchParams }: { params: P
         </nav>
         {groups.map(group => <Matrix key={group.label} title={group.label}>
           {group.features.map(key => {
-            const grant = planGrant(site, key, now), entry = features[key], { on, note } = effective(site, key, disabled, now);
+            const grant = planGrant(site, key, now, settings.trialDays), entry = features[key], { on, note } = effective(site, key, { ...settings, now });
             return <Row key={key} target={{ feature: key }} label={featureLabels[key]} site={site} entry={entry} now={now}
               plan={grant ? grants[grant] : "Không có"} override={entry ? entry.on ? "Bật" : "Tắt" : "Mặc định"}
               effective={<><span className={on ? "font-semibold text-primary" : "text-fg-muted"}>{on ? "Đang bật" : "Đang tắt"}</span>{note && <p className="text-fg-muted">{note}</p>}</>}>

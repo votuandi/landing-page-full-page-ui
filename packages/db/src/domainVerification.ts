@@ -1,18 +1,18 @@
 import { invalidationJob, tenantTag } from "@solar/cache";
 import { can } from "@solar/plans";
 import type { Domain, Tenant } from "../generated/client.ts";
-import { checkConnection, loadDisabledFeatures, platformClient, type PlatformDb } from "./client.ts";
+import { checkConnection, loadRuntimeSettings, platformClient, readRuntimeSettings, type RuntimeSettings, type PlatformDb } from "./client.ts";
 import { normalizeApex, platformHost, SiteDomainError } from "./siteDomains.ts";
 import { tenantTransaction } from "./tenantTransaction.ts";
 
 export function domainVerification(db: PlatformDb, platform: string) {
   const client = platformClient(db);
-  function eligible(tenant: Tenant, disabled: string[]) {
-    return can(tenant, "customDomain", { disabled });
+  function eligible(tenant: Tenant, settings: RuntimeSettings) {
+    return can(tenant, "customDomain", settings);
   }
   return {
     async scan(after?: string) {
-      const disabled = await loadDisabledFeatures(db);
+      const settings = await loadRuntimeSettings(db);
       const rows = await client.domain.findMany({
         where: { sslProvider: "caddy", id: { gt: after }, OR: [
           { status: { in: ["pending", "verified"] } },
@@ -29,7 +29,7 @@ export function domainVerification(db: PlatformDb, platform: string) {
         })) });
         return new Set(tenants.map(tenant => tenant.id));
       });
-      return { after: rows.at(-1)?.id, rows: rows.filter(row => live.has(row.tenantId) && !platformHost(row.hostname, platform) && eligible(row.tenant, disabled))
+      return { after: rows.at(-1)?.id, rows: rows.filter(row => live.has(row.tenantId) && !platformHost(row.hostname, platform) && eligible(row.tenant, settings))
         .map(({ tenant: _, ...domain }) => domain) };
     },
     async allow(hostname: string) {
@@ -43,8 +43,8 @@ export function domainVerification(db: PlatformDb, platform: string) {
           FOR SHARE`;
         if (!row) return false;
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: row.tenantId } });
-        const [settings] = await tx.$queryRaw<{ features: string[] }[]>`SELECT public.platform_disabled_features() AS features`;
-        if (!eligible(tenant, settings.features)) return false;
+        const settings = await readRuntimeSettings(tx);
+        if (!eligible(tenant, settings)) return false;
         await tx.auditLog.create({ data: { tenantId: row.tenantId, actorType: "system", action: "domain.allow", entity: "Domain", entityId: row.id } });
         return true;
       });
@@ -54,10 +54,10 @@ export function domainVerification(db: PlatformDb, platform: string) {
       if (snapshot.status === "removed" || (status === "active" && !["verified", "active"].includes(snapshot.status)) ||
         (snapshot.status === "active" && status !== "active")) return null;
       normalizeApex(hostname, platform);
-      const disabled = await loadDisabledFeatures(db);
+      const settings = await loadRuntimeSettings(db);
       return tenantTransaction(db, tenantId, async tx => {
         const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
-        if (!eligible(tenant, disabled)) return null;
+        if (!eligible(tenant, settings)) return null;
         const [row] = await tx.domain.updateManyAndReturn({
           where: { tenantId, siteId, id, hostname, verificationToken, updatedAt, checkRequestedAt, status: snapshot.status, sslProvider: "caddy" },
           data: { status, verifiedAt: status === "pending" ? null : snapshot.verifiedAt ?? new Date(), checkRequestedAt: null, lastCheckedAt: checkedAt },

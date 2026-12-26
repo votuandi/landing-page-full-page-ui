@@ -3,7 +3,7 @@ import { siteTag } from "@solar/cache";
 import { canUse, limit } from "@solar/plans";
 import { getPreset, isPageType, PAGE_TYPES, presetStructure, siteStructureOf, validateSiteStructure } from "@solar/presets";
 import { pageConfigSchema, sectionRegistry } from "@solar/sections";
-import { loadDisabledFeatures, type Db, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, type Db, type PlatformDb } from "./client.ts";
 import { withTenantTransaction } from "./tenantTransaction.ts";
 import { StructureError } from "./publish.ts";
 import { SiteSettingsError } from "./siteSettings.ts";
@@ -12,11 +12,11 @@ import type { Prisma } from "../generated/client.ts";
 
 const inputSchema = z.strictObject({ siteId: z.uuid(), pageTypes: z.array(z.string().refine(isPageType)).max(20), expected: z.array(z.string()).max(20) });
 export async function setPageTypes(db: Db | PlatformDb, tenantId: string, raw: z.input<typeof inputSchema>) {
-  const input = inputSchema.parse(raw), disabled = await loadDisabledFeatures(db);
+  const input = inputSchema.parse(raw), settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const site = await repo.site.first({ where: { id: input.siteId }, include: { tenant: true } });
     if (!site) throw new SiteSettingsError("Không tìm thấy website", 404);
-    const can = canUse(site.tenant, { disabled });
+    const can = canUse(site.tenant, settings);
     if (!can("pageStructure")) throw new StructureError("Gói không cho đổi cấu trúc trang");
     const conflict = () => new SiteSettingsError("Danh mục đã thay đổi. Tải lại trước khi lưu.", 409);
     if (JSON.stringify(site.pageTypes) !== JSON.stringify(input.expected)) throw conflict();

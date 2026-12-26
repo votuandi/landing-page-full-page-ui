@@ -33,6 +33,7 @@ Storage cần MinIO để chạy contract S3; xem README package và cấu hình
 | `@solar/core` | 85% | `.test-dist`, loại test/fixture theo script có sẵn |
 | `@solar/tokens` | 70% | `.test-dist/**` |
 | `@solar/plans` | 70% | `.test-dist/*.js` (nguồn ở gốc package) |
+| `@solar/platform` | 70% | `src/**` |
 | `@solar/sections` | 70% | `.test-dist/sections/src/**` |
 | `@solar/ui` | 70% | `.test-dist/ui/src/**` |
 | `@solar/themes` | 70% | `src/**` |

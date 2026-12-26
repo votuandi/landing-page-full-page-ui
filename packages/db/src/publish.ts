@@ -4,7 +4,7 @@ import { collectRefs, migrateSectionData, pageConfigSchema, pageSectionSchema, s
 import { validateSiteStructure, siteStructureOf } from "@solar/presets";
 import { canUse, limit } from "@solar/plans";
 import { Prisma } from "../generated/client.ts";
-import { loadDisabledFeatures, type Db, type PlatformDb } from "./client.ts";
+import { loadRuntimeSettings, type RuntimeSettings, type Db, type PlatformDb } from "./client.ts";
 import { withTenantTransaction } from "./tenantTransaction.ts";
 import type { TenantRepo } from "./repository.ts";
 import { enqueueInvalidate } from "./invalidate.ts";
@@ -57,14 +57,14 @@ async function markRemoved(repo: TenantRepo, pageId: string) {
   }
 }
 
-async function checkStructure(repo: TenantRepo, siteId: string, pageId: string, sections: unknown, disabled: string[]) {
+async function checkStructure(repo: TenantRepo, siteId: string, pageId: string, sections: unknown, settings: RuntimeSettings) {
   const site = await repo.site.first({ where: { id: siteId }, include: { tenant: true } });
   if (!site) throw new Error("Site not found");
   const rows = await repo.page.list({ where: { siteId } });
   const baseline = siteStructureOf(site, rows.map(row => ({ slug: row.slug, sections: descriptors(row.sections) })));
   const proposed = siteStructureOf(site, rows.map(row => ({ slug: row.slug,
     sections: descriptors(row.id === pageId ? sections : row.sections) })));
-  const errors = validateSiteStructure(proposed, { can: canUse(site.tenant, { disabled }), pagesLimit: limit(site.tenant, "pages"), baseline });
+  const errors = validateSiteStructure(proposed, { can: canUse(site.tenant, settings), pagesLimit: limit(site.tenant, "pages"), baseline });
   if (errors.length) throw new StructureError(errors.join("; "));
   for (const section of proposed.pages.flatMap(page => page.sections)) {
     if (!sectionRegistry.variantsOf(section.type)?.includes(section.variant)) throw new Error(`Unknown section variant: ${section.type}/${section.variant}`);
@@ -74,12 +74,12 @@ async function checkStructure(repo: TenantRepo, siteId: string, pageId: string, 
 /** Callers authenticate/authorize the actor. All page writers must use the same revision lock. */
 export async function saveDraft(db: Db | PlatformDb, tenantId: string, raw: DraftInput) {
   const input = draftSchema.parse(raw);
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const page = await lockPage(repo, input);
     if (input.draftSections !== undefined) {
       const sections = descriptors(input.draftSections);
-      await checkStructure(repo, page.siteId, page.id, sections, disabled);
+      await checkStructure(repo, page.siteId, page.id, sections, settings);
       await repo.page.update(page.id, { draftSections: sections });
     }
     for (const section of input.sections ?? []) {
@@ -100,11 +100,11 @@ export async function saveDraft(db: Db | PlatformDb, tenantId: string, raw: Draf
 
 export async function publishPage(db: Db | PlatformDb, tenantId: string, raw: PublishInput) {
   const input = baseSchema.parse(raw);
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const page = await lockPage(repo, input);
     const sections = descriptors(page.draftSections ?? page.sections);
-    await checkStructure(repo, page.siteId, page.id, sections, disabled);
+    await checkStructure(repo, page.siteId, page.id, sections, settings);
     const contents = [];
     for (const content of await repo.sectionContent.list({ where: { siteId: page.siteId, pageId: page.id }, orderBy: { sectionId: "asc" } })) {
       if (!sections.some(s => s.id === content.sectionId)) continue;
@@ -130,7 +130,7 @@ export async function publishPage(db: Db | PlatformDb, tenantId: string, raw: Pu
 /** Restore into a draft; publication always creates a new immutable version. */
 export async function restorePageVersion(db: Db | PlatformDb, tenantId: string, raw: RestoreInput) {
   const input = restoreSchema.parse(raw);
-  const disabled = await loadDisabledFeatures(db);
+  const settings = await loadRuntimeSettings(db);
   return withTenantTransaction(db, tenantId, async repo => {
     const version = await repo.pageVersion.first({ where: { id: input.versionId, pageId: input.pageId } });
     if (!version) throw new StructureError("Không tìm thấy phiên bản");
@@ -140,7 +140,7 @@ export async function restorePageVersion(db: Db | PlatformDb, tenantId: string, 
     const snapshot = parsed.data;
     const page = await lockPage(repo, input);
     const sections = descriptors(snapshot.sections);
-    await checkStructure(repo, page.siteId, page.id, sections, disabled);
+    await checkStructure(repo, page.siteId, page.id, sections, settings);
     await repo.page.update(page.id, { draftSections: sections });
     const contents = [...snapshot.contents, ...sections.filter(s => !snapshot.contents.some(c => c.sectionId === s.id))
       .map(s => ({ sectionId: s.id, type: s.type, schemaVersion: sectionRegistry.getType(s.type)?.schemaVersion ?? 1, data: sectionRegistry.getType(s.type)?.defaults }))];

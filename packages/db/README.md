@@ -367,7 +367,11 @@ Hai realm không có bảng/khóa nối nhau:
 - `PlatformAdmin` (email unique toàn hệ thống), `PlatformSession`, `GhostGrant`, `PlatformSetting`, `Customer`.
 - `passwordHash`/`totpSecret`/`totpBackupCodes` của `SiteUser` và `PlatformAdmin` bị **omit mặc định** ở client; lấy hash phải truyền
   `omit: { passwordHash: false }`. `forTenant(id).siteUser|siteSession|siteToken` theo tenant như các bảng khác;
-  `forPlatform(platformDb)` có `customer`, `platformAdmin`, `platformSession`, `ghostGrant`, `platformSetting`.
+  `forPlatform(platformDb)` có `customer`, `platformAdmin`, `platformSession`, `ghostGrant`, `settings`.
+- `settings.load()` / `settings.save({ actorId, key, value, expectedVersion })` (E15-S06): kiểm bằng schema của `@solar/platform`,
+  ghi cùng transaction với `AuditLog` (trước/sau) và Outbox `platform:settings` (thêm `platform:entitlements` khi đổi kill switch hoặc
+  số ngày dùng thử). Tab cũ nhận lỗi `stale`. App dùng role runtime chỉ đọc được phần cần dùng qua `loadRuntimeSettings(db)`
+  (hàm SQL `platform_runtime_settings()`), không đọc được email vận hành hay link đối tác.
 - `Tenant.slug` (= subdomain) có CHECK định dạng nhãn DNS 3–63 ký tự, không `--`, không thuộc danh sách dành riêng;
   danh sách giữ khớp `RESERVED_TENANT_SLUGS` của `@solar/core` (test `schema.test.ts`).
 - `AuditLog` ghi `actorType` + `actorId` (không FK để nhật ký sống lâu hơn tài khoản), `ghostGrantId` khi ghost.

@@ -2,7 +2,8 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { forbidden, notFound, redirect } from "next/navigation";
 import { UnauthenticatedError, MustChangePasswordError } from "@solar/auth";
-import { forTenant } from "@solar/db";
+import { forTenant, loadRuntimeSettings } from "@solar/db";
+import { MAINTENANCE_MESSAGE } from "@solar/platform";
 import type { Feature } from "@solar/plans";
 import { assertPageFeature, getSiteEntitlements } from "./entitlements.ts";
 import { getRuntime } from "./runtime.ts";
@@ -20,6 +21,11 @@ export const getTenant = cache(async () => {
 export const getAdminSession = cache(async () => {
   const tenant = await getTenant(), { realm } = getRuntime();
   return realm.getSession((await cookies()).get(realm.cookieOptions().name)?.value, { tenantOfHost: tenant.tenantId });
+});
+/** Text to show while the CMS is read-only. Read on every request, so switching maintenance on or off applies at once. */
+export const getMaintenance = cache(async () => {
+  const { maintenance } = await loadRuntimeSettings(getRuntime().db);
+  return maintenance.enabled ? maintenance.message ?? MAINTENANCE_MESSAGE : undefined;
 });
 export async function requirePermission(permission: Access) {
   return authorize(await getAdminSession(), (await getTenant()).tenantId, permission);
