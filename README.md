@@ -109,7 +109,7 @@ Không cần cài lại hoặc thêm dependency runtime để dùng các skill n
 - Trong Codex: `$run-story <ID|next>` điều phối subagent riêng cho plan → implement → test → tạo PR →
   review độc lập; tự lặp sửa/test/review đến khi PR merge được. Planner hỏi sâu khi thiếu quyết định;
   `--confirm` để duyệt plan trước implement. Codex xử lý Git/PR theo quyền thực tế, không cần giao Claude;
-  xem ngoại lệ workflow trong `AGENTS.md` §6. Người dùng tự merge.
+  xem ngoại lệ workflow trong `AGENTS.md` §6. Agent tự merge khi đủ điều kiện ở `AGENTS.md` §6.
 - Việc nhỏ: mô tả kết quả mong muốn, màn hình/luồng bị ảnh hưởng và cách kiểm chứng; agent vẫn tuân thủ `AGENTS.md`.
 - Trước test: `node scripts/agents/doctor.mjs`. Phạm vi kiểm tra và hạn chế sandbox lấy theo `AGENTS.md` §3.
 
@@ -129,7 +129,7 @@ theo quyền thực tế, ghi blocker nếu môi trường không cho phép. Pla
 Chọn việc bằng `node scripts/agents/story.mjs next`, rồi dùng `$run-story <ID|next>` trong Codex hoặc
 `/run-story <ID|next>` trong Claude Code. Codex tự tiếp tục khi plan đủ quyết định; thêm `--confirm` nếu muốn
 duyệt plan trước implementation. Playbook Claude duyệt plan theo `AGENTS.md` §6.
-Kiểm local trước CI, review trước merge; agent không tự merge.
+Kiểm local trước CI, review trước merge; agent chỉ merge khi đủ điều kiện ở `AGENTS.md` §6.
 Kiểm theo loại thay đổi, trước tiên chạy `node scripts/agents/doctor.mjs`:
 
 | Đổi gì | Chạy |

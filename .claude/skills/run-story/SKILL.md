@@ -1,6 +1,6 @@
 ---
 name: run-story
-description: Playbook chạy trọn một story của roadmap, chia tải cân bằng giữa Claude và Codex — Codex khảo sát/viết nháp plan, Claude chốt plan và tạo branch, Codex hoặc Claude thực thi (story UI chia Codex dựng + Claude design pass), script kiểm tra/commit/PR, rồi reviewer theo routing review PR ở local (issue + case chưa cover AC/yêu cầu, không đăng lên PR) và sửa lặp lại cho tới khi PR merge được — báo người dùng tự merge. Dùng khi người dùng gõ /run-story <STORY-ID|next> hoặc nói "chạy story E1-S01".
+description: Playbook chạy trọn một story của roadmap, chia tải cân bằng giữa Claude và Codex — Codex khảo sát/viết nháp plan, Claude chốt plan và tạo branch, Codex hoặc Claude thực thi (story UI chia Codex dựng + Claude design pass), script kiểm tra/commit/PR, rồi reviewer theo routing review PR ở local (issue + case chưa cover AC/yêu cầu, không đăng lên PR) và sửa lặp lại cho tới khi PR merge được — rồi tự merge và báo người dùng. Dùng khi người dùng gõ /run-story <STORY-ID|next> hoặc nói "chạy story E1-S01".
 argument-hint: "<STORY-ID|next> [--agent claude|codex] [--confirm] [--no-pr] [--force]"
 ---
 
@@ -318,9 +318,9 @@ Không suy reviewer từ nhãn người viết.
 
 ## Bước 7 — Kết thúc
 
-Khi PR merge được (không comment gì lên PR), báo người dùng: link PR, ai làm gì (plan / dựng /
+Khi PR merge được và đủ "Điều kiện agent tự merge" (`AGENTS.md` §6), Claude tự merge (không comment gì lên PR), rồi báo người dùng: link PR, ai làm gì (plan / dựng /
 design pass / review), số vòng review–sửa, issue và case chưa cover đã sửa, CI, finding P2 còn lại, và câu chốt
-**"PR #<số> sẵn sàng merge — bạn tự merge."** **Không tự merge.** Khi người dùng báo PR đã merge: trên base, gắn ✅ vào heading story + link PR trong
+**"PR #<số> đã merge (<SHA>)."** Sau khi merge: trên base, gắn ✅ vào heading story + link PR trong
 `S.epicFile` (cùng lúc tick AC `[ngoài agent]` kèm run id CI đã ghi ở bước 6), commit `docs(roadmap): <ID> done`,
 hỏi trước khi push. Cùng commit đó ghi lịch sử: `node scripts/agents/story.mjs done <ID> --pr <số>` (thêm dòng vào
 `roadmap/story-history.json`; mốc đến hạn được ghi `regression: true`). Push lịch sử kích hoạt Full regression riêng khi có mốc mới. Ghi URL và SHA cho người phụ trách phát hành. Trước khi switch/pull base:

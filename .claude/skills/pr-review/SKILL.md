@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review PR của một story theo S.reviewer từ scripts/agents/story.mjs; review ở local (không đăng lên PR), liệt kê issue và case chưa cover AC/yêu cầu, giao người viết S.author sửa rồi reviewer review lại cho tới khi PR merge được (CI xanh, không conflict), sau đó báo người dùng tự merge. Dùng khi /run-story tới bước review, hoặc người dùng gõ /pr-review <số PR|STORY-ID>.
+description: Review PR của một story theo S.reviewer từ scripts/agents/story.mjs; review ở local (không đăng lên PR), liệt kê issue và case chưa cover AC/yêu cầu, giao người viết S.author sửa rồi reviewer review lại cho tới khi PR merge được (CI xanh, không conflict), sau đó tự merge và báo người dùng. Dùng khi /run-story tới bước review, hoặc người dùng gõ /pr-review <số PR|STORY-ID>.
 argument-hint: "<số PR | STORY-ID> [--reviewer claude|codex] [--claude-only]"
 ---
 
@@ -76,8 +76,8 @@ cover.
    vào branch (Claude làm, Codex sửa nếu có lỗi), chạy lại `verify`.
 4. `node scripts/agents/run.mjs verify <ID>` chỉ còn cảnh báo đã được ghi chú trong PR.
 
-- Đủ 4 điều kiện → báo người dùng (PushNotification nếu có) kèm finding P2 còn lại, và kết thúc. **Không tự merge.** Finding P2 không chặn: liệt kê, không bắt sửa.
-- **Còn bất kỳ check đỏ nào thì không viết "sẵn sàng merge"**, kể cả khi Claude cho là flaky hay đỏ có chủ đích (E11-S03 đã
+- Đủ 4 điều kiện và "Điều kiện agent tự merge" (`AGENTS.md` §6) → tự merge bằng lệnh ghi ở đó, báo người dùng (PushNotification nếu có) kèm finding P2 còn lại, và kết thúc. Finding P2 không chặn: liệt kê, không bắt sửa.
+- **Còn bất kỳ check đỏ nào thì không merge và không viết "sẵn sàng merge"**, kể cả khi Claude cho là flaky hay đỏ có chủ đích (E11-S03 đã
   báo sai 2 lần). Báo trạng thái từng check đỏ + bằng chứng + lựa chọn, để người dùng quyết.
 - Chưa đủ (`VERDICT: CHANGES_REQUESTED`, CI đỏ hoặc conflict) → người viết sửa các finding P0/P1, mọi mục "Chưa cover"
   không gắn `[ngoài agent]`, và lỗi CI. **Quy tắc sửa (mọi người viết, kể cả Claude)** — skill `receiving-code-review` +
@@ -122,4 +122,4 @@ cover.
 ## 5. Báo cáo
 
 Một đoạn ngắn: PR, reviewer, số vòng, issue và case chưa cover đã sửa qua các vòng, trạng thái CI, finding P2 còn lại
-(nếu có), link PR, và câu chốt **"PR #<số> sẵn sàng merge — bạn tự merge"** (hoặc lý do dừng).
+(nếu có), link PR, và câu chốt **"PR #<số> đã merge (<SHA>)"** (hoặc lý do dừng).
