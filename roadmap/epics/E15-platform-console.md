@@ -105,7 +105,7 @@ hoặc giữ lại quyền tự quản (vd. tên miền do đội vận hành qu
   - [x] Deny `domains.manage` → owner của site không thấy menu Tên miền và API trả 403. `consolePermissions.int.test.ts` "AC3", `admin.spec.ts` "E9-S01". Mở thẳng `/ten-mien` vẫn chỉ đọc nhờ `domains.view`.
 - Phụ thuộc: S02, E6-S02, E6-S03 · Agent: Codex · Cỡ: M
 
-### E15-S06 · Tính năng & cấu hình toàn nền tảng
+### E15-S06 · Tính năng & cấu hình toàn nền tảng ✅ · PR [#110](https://github.com/votuandi/landing-page-full-page-ui/pull/110) · CI [Workspace](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/51949502688), [UI tests](https://github.com/votuandi/landing-page-full-page-ui/actions/runs/51949502751)
 **Là** super admin, **tôi muốn** tắt khẩn cấp một tính năng trên toàn nền tảng và sửa cấu hình chung không cần deploy, **để**
 xử lý sự cố và vận hành linh hoạt.
 - **Chi tiết** (`packages/platform` + bảng `PlatformSetting`, D19):
