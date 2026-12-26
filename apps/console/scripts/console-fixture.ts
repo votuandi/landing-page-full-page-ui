@@ -65,7 +65,8 @@ async function main() {
     } else if (action === "features") {
       const name = `[DỮ LIỆU MẪU] Site ${id}`;
       await db.tenant.create({ data: { id, slug: "e15-" + id, name, planId: "pro", status: "active", addons: ["press"],
-        featureOverrides: { dealer: { on: true, reason: "[DỮ LIỆU MẪU] Đã hết hạn", until: "2026-01-31T16:59:59.999Z" } } } });
+        featureOverrides: { dealer: { on: true, reason: "[DỮ LIỆU MẪU] Đã hết hạn", until: "2026-01-31T16:59:59.999Z" } },
+        limitOverrides: { users: { add: 3, reason: "[DỮ LIỆU MẪU] Đã hết hạn", until: "2026-01-31T16:59:59.999Z" } } } });
       await forTenant(db, id).site.create({ name, themeId: "t15", profile: { name } });
     } else if (action === "settings") {
       // Platform settings are global: start from defaults, plus a key this code does not know.

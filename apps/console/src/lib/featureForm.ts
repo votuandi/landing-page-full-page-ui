@@ -59,13 +59,17 @@ export function deniedInput(form: FormData): Permission[] | null {
   return names.every((name): name is Permission => typeof name === "string" && isPermission(name)) ? names : null;
 }
 
+/** Mục còn hiệu lực. Hết hạn thì form chọn sẵn mức của gói: lưu lại với ngày trống không được thành vô thời hạn. */
+export function liveEntry<T extends { until?: string }>(entry: T | undefined, now: Date) {
+  return entry && !(entry.until && Date.parse(entry.until) <= now.getTime()) ? entry : undefined;
+}
+
 export function effective(site: EntitlementSubject, feature: Feature, ctx: EntitlementContext & { now: Date }) {
   const { now } = ctx, on = can(site, feature, ctx);
   if (site.status === "suspended") return { on, note: "Site tạm ngưng" };
   if (ctx.disabled?.includes(feature)) return { on, note: "Tắt toàn nền tảng" };
-  const entry = validFeatureOverrides(site.featureOverrides)[feature];
-  const live = entry && !(entry.until && Date.parse(entry.until) <= now.getTime());
-  if (!(live ? entry.on : planGrant(site, feature, now, ctx.trialDays))) return { on };
+  const live = liveEntry(validFeatureOverrides(site.featureOverrides)[feature], now);
+  if (!(live ? live.on : planGrant(site, feature, now, ctx.trialDays))) return { on };
   const missing = featureDependencies[feature]?.find(dep => !can(site, dep, ctx));
   return missing ? { on, note: "Cần bật " + featureLabels[missing] } : { on };
 }

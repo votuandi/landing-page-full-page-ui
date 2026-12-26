@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { limit } from "@solar/plans";
-import { deniedInput, effective, featureChange, limitChange } from "../lib/featureForm.ts";
+import { deniedInput, effective, featureChange, limitChange, liveEntry } from "../lib/featureForm.ts";
 
 const now = new Date("2027-01-30T18:00:00Z");
 const site = { planId: "pro", addons: ["quoteCart"], status: "active", createdAt: now };
@@ -50,6 +50,13 @@ test("xóa override hết hạn không cần lý do, nếu có vẫn kiểm và 
     assert.equal(change("  Hết hợp đồng  ")?.reason, "Hết hợp đồng");
     assert.equal(change("x".repeat(501)), null);
   }
+});
+
+test("mục còn hiệu lực: không hạn, còn hạn; đúng lúc hết hạn và đã qua thì không", () => {
+  const at = (ms: number) => ({ until: new Date(now.getTime() + ms).toISOString() });
+  assert.equal(liveEntry(undefined, now), undefined);
+  for (const entry of [{}, at(1)]) assert.equal(liveEntry(entry, now), entry);
+  for (const entry of [at(0), at(-1)]) assert.equal(liveEntry(entry, now), undefined);
 });
 
 test("hạn theo ngày Việt Nam: hôm qua, ngày không tồn tại, hôm nay và giữ giờ cũ", () => {

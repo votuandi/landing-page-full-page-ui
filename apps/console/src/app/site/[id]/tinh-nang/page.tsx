@@ -7,7 +7,7 @@ import {
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { actorEmail } from "@/lib/actor";
-import { effective } from "@/lib/featureForm";
+import { effective, liveEntry } from "@/lib/featureForm";
 import { getRuntime } from "@/lib/runtime";
 import { requireSession } from "@/lib/session";
 import { vnDate, vnDay, type Query } from "@/lib/siteForm";
@@ -120,11 +120,11 @@ export default async function SiteFeatures({ params, searchParams }: { params: P
         </nav>
         {groups.map(group => <Matrix key={group.label} title={group.label}>
           {group.features.map(key => {
-            const grant = planGrant(site, key, now, settings.trialDays), entry = features[key], { on, note } = effective(site, key, { ...settings, now });
+            const grant = planGrant(site, key, now, settings.trialDays), entry = features[key], live = liveEntry(entry, now), { on, note } = effective(site, key, { ...settings, now });
             return <Row key={key} target={{ feature: key }} label={featureLabels[key]} site={site} entry={entry} now={now}
               plan={grant ? grants[grant] : "Không có"} override={entry ? entry.on ? "Bật" : "Tắt" : "Mặc định"}
               effective={<><span className={on ? "font-semibold text-primary" : "text-fg-muted"}>{on ? "Đang bật" : "Đang tắt"}</span>{note && <p className="text-fg-muted">{note}</p>}</>}>
-              <Select id={"mode-" + key} label="Override" name="mode" value={entry ? entry.on ? "on" : "off" : "default"}>
+              <Select id={"mode-" + key} label="Override" name="mode" value={live ? live.on ? "on" : "off" : "default"}>
                 <option value="default">Mặc định theo gói</option><option value="on">Bật</option><option value="off">Tắt</option>
               </Select>
             </Row>;
@@ -138,7 +138,7 @@ export default async function SiteFeatures({ params, searchParams }: { params: P
           {(Object.keys(limitLabels) as LimitKey[]).map(key => <Row key={key} target={{ limit: key }} label={limitLabels[key]}
             site={site} now={now} entry={limits[key]} plan={plan?.limits[key] ?? 0}
             override={limits[key] ? "+" + limits[key].add : "Mặc định"} effective={limit(site, key, { now })}>
-            <label className="field min-w-0">Cộng thêm<input type="number" name="add" min={0} max={9999} step={1} defaultValue={limits[key]?.add} /></label>
+            <label className="field min-w-0">Cộng thêm<input type="number" name="add" min={0} max={9999} step={1} defaultValue={liveEntry(limits[key], now)?.add} /></label>
           </Row>)}
         </Matrix>
       </section>
