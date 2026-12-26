@@ -298,6 +298,8 @@ Chuyển domain sang tenant khác: gỡ bản ghi cũ, tạo bản ghi `pending`
 `verificationToken` mới rồi xác minh lại (E9-S02). Invalidate toàn bộ
 host bị ảnh hưởng sau commit; đổi primary phải invalidate cả alias của site.
 `forPlatform(db).sites`, `.customers` và `.audit` phục vụ console. Mọi hàm nhận `actorId` và ghi AuditLog cùng transaction.
+`siteUsers` quản lý tài khoản nhân viên của một site (E15-S04) trong transaction Serializable như CMS, giữ ít nhất một owner đang hoạt động.
+Link mời hoặc đặt lại chỉ trả về khi tài khoản không có email nhận được thư; mật khẩu tạm truyền vào dưới dạng hash.
 `sites.rename` khóa Site rồi Tenant, giữ host cũ với `Domain.redirectUntil` (90 ngày). Worker gọi `sites.purgeRedirects` mỗi giờ.
 Lỗi nghiệp vụ là `PlatformError`, nhận diện bằng `platformErrorCode(error)` thay cho `instanceof`.
 Trigger trên Domain giữ mốc `statusSince` qua các lần poll, chỉ đặt lại khi trạng thái đổi.

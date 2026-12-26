@@ -54,5 +54,6 @@ export { SiteDomainError, changeSiteDomain, listSiteDomains } from "./siteDomain
 export type DomainVerification = ReturnType<typeof import("./domainVerification.ts").domainVerification>;
 export { PlatformError, platformErrorCode, platformErrorText, type PlatformErrorCode } from "./platformError.ts";
 export type { SiteSummary } from "./platformSites.ts";
+export type { SiteAccount } from "./platformSiteUsers.ts";
 export type { AuditRow } from "./platformAudit.ts";
 export type { CustomerInput } from "./platformCustomers.ts";

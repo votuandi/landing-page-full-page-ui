@@ -9,6 +9,13 @@ const messages = {
   plan: "Kiểm tra lại gói, tính năng thêm và ngày hết hạn.",
   profile: "Kiểm tra lại tên công ty, người liên hệ, email, số điện thoại và mã số thuế.",
   hasSites: "Customer vẫn còn site. Hãy gỡ hoặc chuyển hết site trước khi xóa.",
+  account: "Kiểm tra lại họ tên, email hoặc số điện thoại Việt Nam và vai trò.",
+  accountDuplicate: "Email hoặc số điện thoại này đã có tài khoản trong site.",
+  accountClient: "Email hoặc số điện thoại này là tài khoản khách hàng của site. Chủ site có thể chuyển thành nhân viên trong CMS.",
+  accountLimit: "Site đã dùng hết số tài khoản của gói. Hãy nâng gói trước khi tạo thêm.",
+  accountState: "Trạng thái tài khoản không phù hợp với thao tác này. Hãy tải lại danh sách.",
+  lastOwner: "Site phải còn ít nhất một chủ sở hữu đang hoạt động. Hãy tạo hoặc chuyển quyền chủ sở hữu trước.",
+  siteInactive: "Site đang tạm ngưng nên chưa cấp được link hay mật khẩu. Hãy kích hoạt lại site trước.",
 };
 export type PlatformErrorCode = keyof typeof messages;
 
