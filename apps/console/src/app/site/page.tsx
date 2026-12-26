@@ -22,7 +22,7 @@ export default async function Sites({ searchParams }: { searchParams: Promise<Qu
   return <Shell current="Site" email={email}>
     <h1>Site</h1>
     <Notice {...query} />
-    <form role="search" action="/site" className="mb-6 grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
+    <form key={JSON.stringify(filters)} role="search" action="/site" className="mb-6 grid items-end gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
       <label className="field min-w-0 sm:col-span-3 lg:col-span-1">Tìm kiếm<input name="q" type="search" defaultValue={filters.q} placeholder="Tên, subdomain, tên miền, customer…" /></label>
       <Select id="loc-goi" label="Gói" name="plan" value={filters.plan}>
         <option value="">Tất cả</option>{PLAN_IDS.map(id => <option key={id} value={id}>{plans[id].name}</option>)}

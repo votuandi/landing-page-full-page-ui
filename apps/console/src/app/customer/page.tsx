@@ -18,7 +18,7 @@ export default async function Customers({ searchParams }: { searchParams: Promis
       <Link href="/customer/moi" className="action inline-flex items-center no-underline">Thêm customer</Link>
     </div>
     <Notice {...query} />
-    <form role="search" action="/customer" className="mb-6 flex flex-wrap items-end gap-3">
+    <form key={q} role="search" action="/customer" className="mb-6 flex flex-wrap items-end gap-3">
       <label className="field min-w-0 flex-1 basis-64">Tìm kiếm<input name="q" type="search" defaultValue={q} placeholder="Tên, người liên hệ, email, SĐT, mã số thuế…" /></label>
       <button className="action">Lọc</button>
     </form>

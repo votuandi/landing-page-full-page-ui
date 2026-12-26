@@ -17,7 +17,7 @@ export default async function AuditTrail({ searchParams }: { searchParams: Promi
   ]);
   return <Shell current="Nhật ký" email={email}>
     <h1>Nhật ký</h1>
-    <form role="search" action="/nhat-ky" className="mb-6 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <form key={JSON.stringify(filters)} role="search" action="/nhat-ky" className="mb-6 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <Select id="nk-site" label="Site" name="site" value={site}>
         <option value="">Tất cả</option>{sites.map(row => <option key={row.tenantId} value={row.tenantId}>{row.name} ({row.slug})</option>)}
       </Select>

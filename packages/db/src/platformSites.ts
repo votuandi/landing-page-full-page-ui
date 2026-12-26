@@ -74,7 +74,7 @@ export function platformSites(db: PlatformDb) {
       if (!tenant) throw new PlatformError("missing");
       // Billing would suspend it again within the hour.
       if (status === "active" && tenant.planExpiresAt && tenant.planExpiresAt.getTime() + EXPIRY_GRACE_MS <= Date.now()) throw new PlatformError("expired");
-      return changeTenantPlan(db, { actorId, tenantId, changes: { status }, reason: reason || undefined, expectedUpdatedAt: tenant.updatedAt });
+      return changeTenantPlan(db, { actorId, tenantId, changes: { status }, resume: true, reason: reason || undefined, expectedUpdatedAt: tenant.updatedAt });
     },
 
     /** The CMS host follows Tenant.slug; the former public host keeps answering 308 (proxy.ts) until purgeRedirects. */
@@ -96,7 +96,8 @@ export function platformSites(db: PlatformDb) {
           const hostname = `${slug}.${platformDomain}`, former = `${from}.${platformDomain}`;
           const domains = await tx.domain.findMany({ where: { tenantId }, select: { hostname: true, isPrimary: true } });
           const primary = domains.find(domain => domain.isPrimary);
-          const isPrimary = !primary || primary.hostname === former;
+          // The new host can already be primary where hostnames never matched the slug (seeded demos).
+          const isPrimary = !primary || [former, hostname].includes(primary.hostname);
           const redirectUntil = new Date(now.getTime() + REDIRECT_MS);
           await tx.domain.updateMany({ where: { tenantId, hostname: former }, data: { isPrimary: false, redirectUntil } });
           const live = { status: "active" as const, isPrimary, redirectUntil: null };

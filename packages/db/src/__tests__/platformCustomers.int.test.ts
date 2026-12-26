@@ -61,6 +61,7 @@ test("customer: CRUD và audit, gắn, chuyển, gỡ site, dữ liệu sai", { 
   await assert.rejects(customers.save({ actorId, id, data }), code("missing"));
 
   const log = await db.auditLog.findMany({ where: { actorId, OR: [{ entityId: id }, { action: "customer.list" }, { action: "tenant.customer.change", tenantId: tenants[1] }] }, orderBy: { createdAt: "asc" } });
+  assert.ok(log.some(row => row.action === "customer.view" && row.entityId === id));
   const of = (action: string) => log.filter(row => row.action === action);
   assert.ok(log.every(row => row.actorType === "platform_admin"));
   assert.deepEqual([of("customer.create").length, of("customer.update").length, of("customer.delete").length, of("customer.list").length], [1, 1, 1, 2]);

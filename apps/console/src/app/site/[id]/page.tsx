@@ -96,7 +96,7 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
             <summary className="quiet">Tạm ngưng site</summary>
             <form aria-label="Trạng thái site" action={setStatus.bind(null, site.id, "suspended")} className="mb-4 space-y-3 rounded-button bg-bg-sun p-4">
               <p className="text-sm">Khách truy cập sẽ thấy lỗi 403 và mọi tài khoản bị chặn khỏi CMS trong tối đa 60 giây. Nội dung được giữ nguyên.</p>
-              <label className="field">Lý do<input name="reason" required maxLength={200} /></label>
+              <label className="field">Lý do<input name="reason" required maxLength={500} /></label>
               <Submit>Xác nhận tạm ngưng</Submit>
             </form>
           </details>}

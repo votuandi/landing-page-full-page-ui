@@ -53,6 +53,7 @@ test("danh sách đủ cột, không lẫn tenant, tìm và lọc", { skip }, as
 
   const list = (input: object = {}) => sites.list({ actorId, q: tag, now, ...input });
   const all = await list();
+  assert.deepEqual((await db.auditLog.findMany({ where: { actorId, action: "site.list" }, select: { actorType: true, tenantId: true } })), [{ actorType: "platform_admin", tenantId: null }]);
   assert.deepEqual([all.total, all.page, all.pages], [2, 1, 1]);
   const [first, second] = all.rows;
   assert.deepEqual({ ...first, updatedAt: null, createdAt: null }, {
@@ -172,6 +173,11 @@ test("đổi subdomain giữ tên miền riêng đang là chính và chạy khi 
   await db.domain.create({ data: { tenantId: custom.id, siteId: custom.siteId, hostname: `${tag}.vn`, status: "active", isPrimary: true, verificationToken: "x" } });
   await rename(custom.id, `rieng2-${tag}`);
   assert.deepEqual((await hosts(custom.id)).map(row => [row.hostname, row.isPrimary]), [[`${tag}.vn`, true], [`rieng2-${tag}.${platformDomain}`, false]]);
+  // Seeded demos look like this: the primary host is not <slug>.<platform>.
+  const demo = await site("demo", { domain: false });
+  await db.domain.create({ data: { tenantId: demo.id, siteId: demo.siteId, hostname: `ngan-${tag}.${platformDomain}`, status: "active", isPrimary: true, verificationToken: "x" } });
+  await rename(demo.id, `ngan-${tag}`);
+  assert.deepEqual((await hosts(demo.id)).map(row => [row.hostname, row.isPrimary]), [[`ngan-${tag}.${platformDomain}`, true]]);
   const bare = await site("trong", { domain: false });
   await rename(bare.id, `trong2-${tag}`);
   assert.deepEqual((await hosts(bare.id)).map(row => [row.hostname, row.isPrimary]), [[`trong2-${tag}.${platformDomain}`, true]]);
@@ -191,6 +197,16 @@ test("từ chối subdomain dành riêng, sai dạng, trùng, đang chuyển hư
   assert.equal(race.filter(result => result.status === "fulfilled").length, 1);
   assert.ok(race.some(result => result.status === "rejected" && code("duplicate")(result.reason)));
   assert.equal(await db.tenant.count({ where: { slug: `win-${tag}` } }), 1);
+});
+
+test("kích hoạt lại trả về trạng thái trước khi tạm ngưng", { skip }, async t => {
+  const { db, sites, actorId, site } = setup(t);
+  for (const status of ["trial", "active"] as const) {
+    const { id } = await site("tt-" + status, { status });
+    await sites.setStatus({ actorId, tenantId: id, status: "suspended", reason: "Nhầm" });
+    await sites.setStatus({ actorId, tenantId: id, status: "active" });
+    assert.equal((await db.tenant.findUniqueOrThrow({ where: { id } })).status, status);
+  }
 });
 
 test("dọn chuyển hướng: chỉ xóa host phụ đã quá hạn, có audit và invalidate", { skip }, async t => {
