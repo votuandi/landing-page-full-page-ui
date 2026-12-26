@@ -2,6 +2,8 @@ import { invalidationJob, tenantTag } from "@solar/cache";
 import { checkConnection, platformClient, type PlatformDb } from "./client.ts";
 
 const DAY = 86_400_000;
+/** An expired plan keeps running this long before billing suspends the tenant. */
+export const EXPIRY_GRACE_MS = 7 * DAY;
 
 /** The smallest due milestone: assigning a plan with five days left only sends the seven-day reminder. */
 export function renewalDays(expiresAt: Date, now: Date): 1 | 7 | 14 | null {
@@ -38,7 +40,7 @@ export async function runBillingCron(db: PlatformDb, { now = new Date() }: { now
         } });
         return { reminded: count, suspended: 0 };
       }
-      if (tenant.planExpiresAt.getTime() + 7 * DAY > now.getTime()) return { reminded: 0, suspended: 0 };
+      if (tenant.planExpiresAt.getTime() + EXPIRY_GRACE_MS > now.getTime()) return { reminded: 0, suspended: 0 };
       const domains = await tx.domain.findMany({ where: { tenantId }, select: { hostname: true } });
       await tx.tenant.update({ where: { id: tenantId }, data: { status: "suspended" } });
       await tx.auditLog.create({ data: {

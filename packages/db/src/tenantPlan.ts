@@ -4,6 +4,7 @@ import { FEATURES, PLAN_IDS, featureOverridesSchema, limitOverridesSchema } from
 import { invalidationJob, tenantTag } from "@solar/cache";
 import { Prisma } from "../generated/client.ts";
 import { checkConnection, platformClient, type PlatformDb } from "./client.ts";
+import { PlatformError } from "./platformError.ts";
 
 export const tenantPlanChangesSchema = z.strictObject({
   planId: z.enum(PLAN_IDS).optional(),
@@ -17,18 +18,21 @@ export const tenantPlanChangesSchema = z.strictObject({
 const inputSchema = z.strictObject({
   actorId: z.uuid(), tenantId: z.uuid(), changes: tenantPlanChangesSchema,
   reason: z.string().trim().min(1).max(500).optional(),
+  // Version the caller's form was rendered from; a mismatch rejects instead of overwriting another admin's change.
+  expectedUpdatedAt: z.date().optional(),
 });
 export type TenantPlanChange = z.input<typeof inputSchema>;
 
 /** Platform callers authenticate the actor; this boundary validates and atomically audits every mutation. */
 export async function changeTenantPlan(db: PlatformDb, input: TenantPlanChange) {
-  const { actorId, tenantId, changes, reason } = inputSchema.parse(input);
+  const { actorId, tenantId, changes, reason, expectedUpdatedAt } = inputSchema.parse(input);
   const client = platformClient(db);
   await checkConnection(db);
   return client.$transaction(async tx => {
     // Serialize competing console changes so the audit's before snapshot cannot be stale.
     await tx.$queryRaw`SELECT id FROM public."Tenant" WHERE id = ${tenantId}::uuid FOR UPDATE`;
     const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    if (expectedUpdatedAt && !isDeepStrictEqual(expectedUpdatedAt, tenant.updatedAt)) throw new PlatformError("stale");
     if (changes.status === undefined && tenant.status === "suspended" && changes.planExpiresAt
       && changes.planExpiresAt.getTime() > Date.now() && !isDeepStrictEqual(changes.planExpiresAt, tenant.planExpiresAt)) {
       // Only undo billing's suspension; a manual suspension still needs an explicit status change.

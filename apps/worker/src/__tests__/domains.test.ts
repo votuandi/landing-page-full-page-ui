@@ -39,7 +39,7 @@ test("TXT chunks, old tokens and mixed targets", async () => {
 const config = { platform: "solar.vn", ip: "192.0.2.1" };
 const now = new Date();
 const row = { id: "id", siteId: "site", tenantId: "tenant", hostname: "example.org", status: "pending" as const, verificationToken: "token",
-    sslProvider: "caddy" as const, lastCheckedAt: null, checkRequestedAt: null, createdAt: now, updatedAt: now, statusSince: now,
+    sslProvider: "caddy" as const, lastCheckedAt: null, checkRequestedAt: null, redirectUntil: null, createdAt: now, updatedAt: now, statusSince: now,
     cfHostnameId: null, verifiedAt: null, isPrimary: false };
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 

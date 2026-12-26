@@ -42,13 +42,14 @@ async function readDomains(tx: Tx, { tenantId, siteId, platformDomain }: Scope, 
   if (!site) throw new SiteDomainError("missing");
   const enabled = can(site.tenant, "customDomain", { disabled });
   const domains = await tx.domain.findMany({ where: { tenantId, siteId }, orderBy: { hostname: "asc" },
-    select: { id: true, hostname: true, status: true, statusSince: true, isPrimary: true, sslProvider: true, cfHostnameId: true, lastCheckedAt: true, checkRequestedAt: true, verificationToken: true } });
+    select: { id: true, hostname: true, status: true, statusSince: true, isPrimary: true, sslProvider: true, cfHostnameId: true, lastCheckedAt: true, checkRequestedAt: true, redirectUntil: true, verificationToken: true } });
   const used = new Set<string>();
-  const rows = domains.map(({ checkRequestedAt, cfHostnameId, statusSince, ...row }) => {
+  const rows = domains.map(({ checkRequestedAt, cfHostnameId, statusSince, redirectUntil, ...row }) => {
     const platform = platformHost(row.hostname, platformDomain);
     const custom = !platform && row.status !== "removed";
     if (custom) used.add(row.hostname.replace(/^www\./, ""));
     return { ...row, platform, cloudflareProvisioned: Boolean(cfHostnameId), lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
+      redirectUntil: redirectUntil?.toISOString() ?? null,
       primaryWarning: row.isPrimary && row.status === "error" && Date.now() - statusSince.getTime() > 86_400_000,
       checkPending: custom && checkRequestedAt !== null && (!row.lastCheckedAt || checkRequestedAt > row.lastCheckedAt),
       verificationToken: custom && enabled ? row.verificationToken : null };
@@ -100,7 +101,7 @@ export async function changeSiteDomain(db: Db | PlatformDb, scope: Scope, comman
           if (!result.count) throw new SiteDomainError("missing");
         } else if (command.operation === "primary" && isPlatformDb(db)) {
           await tx.domain.updateMany({ where: { tenantId, siteId, isPrimary: true }, data: { isPrimary: false } });
-          const result = await tx.domain.updateMany({ where: { ...where, status: "active" }, data: { isPrimary: true } });
+          const result = await tx.domain.updateMany({ where: { ...where, status: "active", redirectUntil: null }, data: { isPrimary: true } });
           if (!result.count) throw new SiteDomainError("inactive");
         } else throw new SiteDomainError("invalid");
       }

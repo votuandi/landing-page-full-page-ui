@@ -6,6 +6,7 @@ type Provider = "caddy" | "cloudflare";
 type Row = {
   id: string; hostname: string; isPrimary: boolean; primaryWarning?: boolean; platform: boolean; status: keyof typeof statuses;
   sslProvider: Provider; cloudflareProvisioned?: boolean; checkPending: boolean; lastCheckedAt: string | null; verificationToken: string | null;
+  redirectUntil?: string | null;
 };
 type Props = {
   rows: Row[]; enabled: boolean; used: number; limit: number;
@@ -135,12 +136,14 @@ export function SiteDomains({ rows, enabled, used, limit, platformDomain, vpsIp,
         {row.primaryWarning && <p role="alert" className="text-danger">
           Tên miền chính đã lỗi hơn 24 giờ. {consoleMode ? "Bạn có thể chọn lại tên miền nền tảng làm tên miền chính." : "Liên hệ quản trị viên nền tảng để chuyển về tên miền nền tảng."}
         </p>}
-        <p className="text-sm">{row.isPrimary ? "Tên miền chính" : "Tên miền phụ"}{row.platform && " · Nền tảng (không thể gỡ)"}
+        <p className="text-sm">{row.isPrimary ? "Tên miền chính" : "Tên miền phụ"}{row.redirectUntil
+          ? " · Chuyển hướng đến " + new Date(row.redirectUntil).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
+          : row.platform && " · Nền tảng (không thể gỡ)"}
           {custom && recommended && !row.isPrimary && consoleMode && " · Đề xuất làm tên miền chính"}</p>
         <p className="text-sm text-fg-muted">SSL · {row.sslProvider === "caddy" ? "Caddy" : "Cloudflare"} · {row.lastCheckedAt
           ? "Lần kiểm tra gần nhất " + new Date(row.lastCheckedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa kiểm tra"}</p>
         {custom && row.verificationToken && <DnsGuide row={row} platformDomain={platformDomain} vpsIp={vpsIp} />}
-        {manage && row.status !== "removed" && (custom || (consoleMode && !row.isPrimary)) &&
+        {manage && row.status !== "removed" && !row.redirectUntil && (custom || (consoleMode && !row.isPrimary)) &&
           <form action={action} className="flex flex-wrap gap-2">
             <input type="hidden" name="domainId" value={row.id} />
             {custom && <button type="submit" name="operation" value="check" className={secondary}>Kiểm tra ngay</button>}
