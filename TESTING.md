@@ -111,8 +111,8 @@ hoặc khi chạy toàn bộ. Quyền thực thi theo AGENTS.md §3 và §6. Xem
 - Ghi giờ bắt đầu, thời lượng từng lệnh và SHA. Sau 30 phút báo bước chặn, thời gian dự kiến và phương án.
   Theo dõi job đang chạy theo trạng thái. Phân biệt timeout, shutdown, lỗi assertion và thiếu dữ liệu.
   Chỉ kết luận thiếu RAM khi có bằng chứng. Job admin in RAM và RSS mỗi phút, không in đối số hay biến môi trường.
-- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 6 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
-  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/6 --list` cho cả 6 chỉ số.
+- Khi chạy toàn bộ hoặc trọn file spec (không lọc tên test), admin dùng 8 runner với DB và Redis riêng. Mỗi runner chạy 1 worker. Kiểm chia nhóm bằng
+  `bash scripts/local-ci.sh e2e admin --fully-parallel --workers=1 --shard=1/8 --list` cho cả 8 chỉ số.
   So danh sách với `bash scripts/local-ci.sh e2e admin --list`, đảm bảo không thiếu và không trùng.
   Bỏ `--list` để chạy thật. Tách dữ liệu dùng một lần giữa các test và kiểm từng ca có thể chạy độc lập.
 - Job bị ngắt do hạ tầng chỉ chạy lại một lần trên cùng SHA. Nếu vẫn lỗi, lưu run/job ID, bước cuối,

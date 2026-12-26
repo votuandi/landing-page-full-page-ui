@@ -68,7 +68,7 @@ test("workspace.yml: admin chia theo test khi chạy toàn bộ hoặc trọn fi
   const yml = readFileSync(join(workflows, "workspace.yml"), "utf8");
   const admin = yml.split("\n  admin:\n")[1].split("\n  journey:\n")[0];
   assert.match(admin, /fail-fast: false/);
-  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/6","2/6","3/6","4/6","5/6","6/6"]' || '[""]'`));
+  assert.ok(admin.includes(`(needs.changes.outputs.full == 'true' || needs.changes.outputs.admin_e2e == 'true' && needs.changes.outputs.admin_grep == '') && '["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]' || '[""]'`));
   assert.ok(admin.includes('SHARD: ${{ matrix.shard }}'));
   assert.ok(admin.includes('--project=chromium ${SHARD:+--fully-parallel --workers=1 --shard="$SHARD"} $FILES ${GREP:+--grep "$GREP"}'));
   assert.ok(admin.includes('name: admin-browser-evidence-${{ strategy.job-index }}'));

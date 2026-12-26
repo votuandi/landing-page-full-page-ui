@@ -190,7 +190,8 @@ test("backup restore renders identical home", async ({ page }) => {
         sections: [...document.querySelectorAll("[data-section-type]")].map((node) => node.getAttribute("data-section-type")),
         text: document.body.innerText,
         images: [...document.images].map((image) => image.alt),
-        theme: [...document.documentElement.attributes].map(({ name, value }) => `${name}=${value}`),
+        // Look without pixels: tokens and font. The site id differs by design.
+        look: ["--c-primary", "--c-bg", "--c-fg"].map((token) => getComputedStyle(document.documentElement).getPropertyValue(token)).concat(getComputedStyle(document.body).fontFamily),
       }));
     };
     const reference = await capture("t15");

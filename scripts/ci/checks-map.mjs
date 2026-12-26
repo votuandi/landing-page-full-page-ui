@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const shared = ["pnpm-lock.yaml", "package.json", "pnpm-workspace.yaml", "scripts/ci/checks-map.mjs"];
 const web = "apps/web/src/";
 const nonvisualPresets = ["packages/presets/src/structure.ts", "packages/presets/src/pageSettings.ts", "packages/presets/src/pageTemplates.ts", "packages/presets/src/index.ts"];
-// Section lab /lab/sections × 15 theme × 4 viewport (CI: UI tests / matrix, 32 shard).
+// Section lab /lab/sections × 15 theme × 4 viewport (CI: UI tests / matrix, 8 shard).
 const matrix = {
     cmd: "CI: UI tests / matrix",
     // Không tính pnpm-lock.yaml: đổi dependency luôn kèm package.json của package dùng nó (đã nằm trong các tiền tố dưới);
