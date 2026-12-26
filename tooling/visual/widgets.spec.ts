@@ -32,7 +32,7 @@ for (const attach of [true, false]) test(`quote cart ${attach ? "attaches" : "om
   expect(body?.segment).toBe(attach ? "Trang trại" : undefined);
 });
 
-test("widgets load HTTP 200 without errors, retain inline content and capture desktop", async ({ page }, testInfo) => {
+test("widgets load HTTP 200 without errors, retain inline content and capture desktop", async ({ page }) => {
   await seed(page);
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
@@ -42,7 +42,6 @@ test("widgets load HTTP 200 without errors, retain inline content and capture de
   await expect(page.locator('[data-widget="commitments-strip"]')).toContainText("Khảo sát miễn phí");
   await expect(page.locator(".t15-scroll-progress")).toHaveCount(1);
   expect(errors).toEqual([]);
-  await testInfo.attach("widgets-desktop", { body: await page.screenshot({ path: "../../.agent-runs/E3-S07/screenshots/widgets-desktop.png" }), contentType: "image/png" });
 });
 
 test("contact dock opens advice with form, traps focus, sends popup lead and restores focus", async ({ page }) => {
@@ -189,7 +188,7 @@ test("basic plan never renders quote cart even with stored products", async ({ p
   await expect(page.getByRole("button", { name: "Mở giỏ báo giá" })).toHaveCount(0);
 });
 
-test("theme switch persists dark mode and supports English labels", async ({ page }, testInfo) => {
+test("theme switch persists dark mode and supports English labels", async ({ page }) => {
   await seed(page);
   await page.goto(route + "?lang=en", { waitUntil: "networkidle" });
   const button = page.locator('[data-widget="theme-switch"]').getByRole("button");
@@ -199,10 +198,9 @@ test("theme switch persists dark mode and supports English labels", async ({ pag
   await expect(button).toHaveAccessibleName("Switch to light mode");
   await page.reload({ waitUntil: "networkidle" });
   await expect(button).toHaveAccessibleName("Switch to light mode");
-  await testInfo.attach("widgets-dark", { body: await page.screenshot({ path: "../../.agent-runs/E3-S07/screenshots/widgets-dark.png" }), contentType: "image/png" });
 });
 
-test("mobile navigation emits menu event and opens the section header drawer", async ({ page }, testInfo) => {
+test("mobile navigation emits menu event and opens the section header drawer", async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(route, { waitUntil: "networkidle" });
@@ -212,7 +210,6 @@ test("mobile navigation emits menu event and opens the section header drawer", a
   });
   const nav = page.locator('[data-widget="mobile-bottom-nav"]');
   await expect(nav.getByRole("navigation")).toBeVisible();
-  await testInfo.attach("widgets-mobile", { body: await page.screenshot({ path: "../../.agent-runs/E3-S07/screenshots/widgets-mobile.png" }), contentType: "image/png" });
   await nav.getByRole("button", { name: "Danh mục", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-menu-events", "1");
   await expect(page.locator("#widget-lab-site-header-drawer")).toBeVisible();
@@ -220,7 +217,7 @@ test("mobile navigation emits menu event and opens the section header drawer", a
   await expect(page.locator("#widget-lab-site-header-drawer")).toHaveCount(0);
 });
 
-test("mobile contact bar has 44px touch targets and clears cart and theme switch", async ({ page }, testInfo) => {
+test("mobile contact bar has 44px touch targets and clears cart and theme switch", async ({ page }) => {
   await seed(page, true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(route + "?dock=bar", { waitUntil: "networkidle" });
@@ -249,7 +246,6 @@ test("mobile contact bar has 44px touch targets and clears cart and theme switch
       && barBox!.y < box!.y + box!.height && barBox!.y + barBox!.height > box!.y;
     expect(overlaps, `contact bar overlaps ${key}`).toBe(false);
   }
-  await testInfo.attach("widgets-mobile-dockbar", { body: await page.screenshot({ path: "../../.agent-runs/E3-S07/screenshots/widgets-mobile-dockbar.png" }), contentType: "image/png" });
 });
 
 test("contact links and commitments remain visible without JavaScript", async ({ browser }) => {

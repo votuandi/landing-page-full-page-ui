@@ -1,4 +1,4 @@
-# Hồi quy ảnh t15
+# Kiểm thử trình duyệt
 
 ## Smoke chuyển đổi chính (E14-S02)
 
@@ -30,7 +30,6 @@ pnpm --filter web build
 LAB_ENABLED=true pnpm --filter web start --port 3210
 pnpm --filter @solar/visual exec playwright test -c playwright.sections.config.ts
 node tooling/visual/ttfb.mjs http://localhost:3210/lab/legacy-home http://localhost:3210/ --n 50
-node tooling/visual/template-compare.mjs t15 --app http://localhost:3210
 ```
 
 PowerShell: đặt `$env:LAB_ENABLED = 'true'` trước lệnh start. Giữ cùng build/máy/cấu hình khi đo TTFB.
@@ -38,68 +37,30 @@ Script warm-up mỗi URL 5 lần, đo tuần tự xen kẽ 50 request mỗi URL 
 và % chênh. HTTP khác 200 hoặc timeout làm phép đo fail. `/` hiện được prerender, lab render động; báo cáo phải
 ghi rõ khác biệt cache này khi diễn giải số liệu, không coi nó là phép đo riêng chi phí `PageRenderer`.
 
-`preset-home.spec.ts` so PNG full page legacy với `/` ngay trong cùng test ở 390/1440 và luôn ghi tỷ lệ pixel khác
-(annotation `preset-match` + `roadmap/evidence/E4/t15/match.json`). Mục tiêu 0,5% chỉ chặn khi `PRESET_MATCH_STRICT=1`
-(chiều cao một số section còn lệch nên CI chỉ ghi số đo).
-Expected luôn lấy từ route legacy độc lập, không lấy từ trang mới. Mask chỉ marquee, iframe/video và counter;
-không che section bị lệch. JPEG q15 (4 ảnh dưới 3 MB) lưu trong `roadmap/evidence/E4/t15/{legacy,preset}-{390,1440}.jpg` cho design pass.
-Spec kiểm route/theme không tồn tại, chrome không trùng, dark mode trên trang con, giỏ và menu mobile.
+`template-compare.mjs <id> --app <url>` là công cụ xem tay khi port template (chụp template gốc và preset vào thư mục bị ignore),
+không thuộc CI hay bằng chứng story.
 
-`template-compare.mjs <id> [--port 4100] [--out <dir>] [--app <url>]` đọc `source.branch`, tạo/reuse detached
-worktree `../.solar-template-worktrees/<branch>`, kiểm nó khớp `origin/<branch>`, cài theo lockfile rồi chạy Next dev.
-Chụp `/` gốc và `/lab/presets/<id>` của app đang chạy ở 390/1440, reduced motion, fonts/images sẵn sàng.
-Media demo bị Git ignore được liên kết từ `apps/web/public/{images,videos,news,products}` khi worktree thiếu thư mục đó.
-Lưu JPEG q45 `before-<width>.jpg`, `after-<width>.jpg`; tổng vượt 3 MB thì chụp lại ở quality thấp hơn.
-In tổng byte/MB, đóng browser/server khi xong.
-Không chạy script này trong turbo test. Cần quyền ghi Git/worktree và thư mục ngoài repo; Codex sandbox hiện tại
-không có quyền đó, Claude chạy bước này trong design pass. Worktree được giữ để tái sử dụng.
+## Trang công khai và ma trận section
 
-Ảnh evidence, baseline và log bị ignore, đính kèm PR qua playbook thay vì commit.
+Repo **không chụp hay so ảnh màn hình** (quyết định người dùng 26/12/2026): không `toHaveScreenshot`, `toMatchSnapshot`,
+ảnh chuẩn hay ảnh bằng chứng trong spec. Giao diện được kiểm bằng khẳng định của Playwright: phần tử hiện đúng, không
+tràn ở 390/1440, axe, màu theo token, không lỗi trình duyệt. Playwright chỉ tự lưu ảnh khi test lỗi để gỡ lỗi.
 
-Workflow compare chỉ tải baseline có `headSha` đúng merge-base. Nếu thiếu, dựng chính merge-base bằng Webpack
-và sinh baseline từ source đó với harness PR; không dùng run thành công cũ hơn. E5-S04 xác nhận baseline `aa10450`
-trước port E4 gây 48 ảnh lệch so với base `3545ab6`: `/cam-nang` mobile kỳ vọng cũ 12.726px, base đúng 12.694px.
-So nhánh S04 với baseline sinh tại `3545ab6` qua 64/64 (48 ảnh + 16 kiểm route lab), ngưỡng ảnh vẫn 0,5%.
-Không cập nhật baseline từ code mới của PR để che regression.
-
-`@solar/visual` là package kiểm tra dành cho dev/CI, không thêm dependency runtime.
-12 route đại diện cho toàn bộ loại trang hiện tại × 390×844 / 1440×900 × light / dark = **48 ảnh Chromium**.
-Slug cố định và nguồn dữ liệu nằm trong `routes.ts`. Catalog bật mặc định nên cả `/san-pham` và chi tiết
-sản phẩm đều được chụp (epic ban đầu ước tính 11 route). Không tự bỏ qua route 404.
-
-Chạy từ gốc repo, dùng Node 22 và pnpm theo `packageManager`:
+`@solar/visual` là package kiểm tra dành cho dev/CI, không thêm dependency runtime. Chạy từ gốc repo, Node 22:
 
 ```sh
-pnpm install --frozen-lockfile
 pnpm --filter @solar/visual exec playwright install chromium
-pnpm visual:update
-pnpm visual:test
-pnpm --filter @solar/visual exec playwright show-report
+pnpm test:pages
+pnpm test:matrix
 ```
 
-Hai script gốc build `web` qua cache Turbo trước khi chạy. Server production dùng cổng **3210**;
-hãy dừng server cũ trên cổng này trước khi kiểm thay đổi. `turbo run test` chỉ chạy unit test, không cần browser.
-`visual:test` thiếu baseline sẽ fail; chỉ `visual:update` mới tạo hoặc thay baseline. Report HTML luôn có ở
-`tooling/visual/playwright-report/index.html`; khi lệch, report đính expected/actual/diff và trace trong `test-results`.
-
-Chỉ chạy `visual:update` khi tạo baseline lần đầu hoặc đã xác nhận thay đổi giao diện có chủ đích. Xem ảnh/report
-trước khi chấp nhận; giữ ngưỡng `maxDiffPixelRatio: 0.005` (0,5%). Sau update chạy `visual:test` ba lần liên tiếp
-để kiểm độ ổn định. Thời gian mục tiêu ≤ 3 phút không gồm build/browser install.
-Playwright dùng số worker mặc định; nếu máy Windows báo `ERR_INSUFFICIENT_RESOURCES` khi nhiều browser tải ảnh
-cùng lúc, đặt `$env:VISUAL_WORKERS = '2'` trong PowerShell trước khi chạy các lệnh trên.
-Nếu sandbox chặn Playwright dừng cây tiến trình Windows (`taskkill`), build trước rồi chạy
-`pnpm --filter web start --port 3210` trong terminal riêng; harness sẽ tái sử dụng server local. Dừng và khởi động
-lại server sau mỗi thay đổi/build để tránh chụp bản cũ. CI Linux vẫn tự quản lý server.
-
-Harness đặt theme và tiếng Việt trước navigation, dùng context mới mỗi test, tắt chuyển động, chờ network/font/image,
-cuộn toàn trang rồi về đầu. CSS trong harness buộc section/footer được vẽ khi chụp full page, tránh phần trắng do
-`content-visibility`. Che marquee, iframe/video và các số đếm bằng selector hiện có; nhãn, bố cục và phần còn lại
-vẫn được so sánh. Popup tư vấn tự bật được đánh dấu đã hiện trong sessionStorage. Không đổi giao diện app.
+`pages.spec.ts` mở các route trong `routes.ts` × 390/1440 × sáng/tối: trả 200, đúng theme, cuộn hết trang không có lỗi
+trình duyệt. Hai lệnh gốc build `web` qua cache Turbo; server production dùng cổng **3210**, dừng server cũ trước khi chạy.
+Máy ít bộ nhớ đặt `VISUAL_WORKERS=2`. Khi tự mở server cho matrix phải bật `LAB_ENABLED=true`.
 
 ## Chạy lại một test trên base
 
-Từ gốc repo trong Bash, dùng ảnh chuẩn đã có của base và để trống cổng 3210. Harness
-Playwright chạy từ nhánh hiện tại, còn `VISUAL_WEB_ROOT` chọn bản web phục vụ ảnh.
+Từ gốc repo trong Bash, để trống cổng 3210. Spec chạy từ nhánh hiện tại, còn `VISUAL_WEB_ROOT` chọn bản web được mở.
 
 ```bash
 bash scripts/local-ci.sh up
@@ -112,15 +73,9 @@ git worktree add --detach "$base_root" "$(git merge-base HEAD origin/mono-repo-m
   pnpm --filter @solar/db generate &&
   pnpm --filter web exec next build --webpack
 )
-VISUAL_WEB_ROOT="$base_root" pnpm --filter @solar/visual visual:test visual.spec.ts -g ' /$' --project=desktop-1440-dark --retries=0
+VISUAL_WEB_ROOT="$base_root" pnpm --filter @solar/visual test:pages pages.spec.ts -g ' /$' --project=desktop-1440-dark --retries=0
 git worktree remove "$base_root"
 ```
-
-Trang chủ chờ các tab dự án chuyển từ bố cục SSR sang bố cục tương tác trước khi cuộn.
-Khi chụp toàn trang, Chromium có thể tải lại ảnh trong `srcset` dù đã giải mã xong.
-Trace cho thấy ảnh minh họa gói hộ gia đình (`home-solar-tall.webp`, rộng 384 px)
-bị tải lại lúc chụp và để lại vùng trống. Harness giữ URL `currentSrc` mà trình duyệt
-đã chọn theo viewport, chờ font và giải mã ảnh trước khi chụp. Giữ ngưỡng 0,005.
 
 Config tenant không đọc `VISUAL_WEB_ROOT`. Chạy hai lệnh dưới đây từ cây mã cần kiểm sau
 `local-ci.sh up`. `TENANT_EN_REPEAT=1` chọn riêng test EN và dùng chung một lần tạo và dọn
@@ -149,38 +104,6 @@ base theo hướng dẫn trên chứng minh ngược lại.
 | `admin.spec.ts:13` (lead inbox…), `:628` (content editor: typing…), `:947` (owner shell…), `:916` (invite and reset forms…) — CI job `admin` trên `next dev` | Lần đầu đỏ vì server đang biên dịch: lead hiện quá 5 s (`:13`), bấm "Tiếng Anh" trước hydrate (`:628`), kẹt "Compiling" sau đăng nhập (`:947`), không thấy "Đã đặt lại mật khẩu" trong 20 s (`:916`, lần thử lại đỏ vì fixture `invite` báo trùng) | PR #75: run 41181583246 (`43baff1`) `:13`, `:628` xanh ở retry; run 41178219128 (`d6fdf88`) `:628`, `:947` xanh ở retry, `:916` đỏ cả hai lần nhưng xanh ở `43baff1` và local `next dev` | PR không đụng các màn hình này. Phần lớn trùng lúc `next dev` báo `approaching the used memory threshold` rồi tự restart (ngưỡng 80% heap, mặc định heap bằng 50% RAM; PR #75 đặt heap 12 GB cho job `admin`, 6 GB làm restart tăng vì thấp hơn mặc định). `:916` chưa rõ nguyên nhân gốc; fixture `invite` chưa chạy lại được khi retry |
 | `apps/worker/src/__tests__/mediaScan.test.ts:112` (hero w1280 under 200 KB) — CI job `verify (ubuntu-latest)` | `'failed' !== 'ready'` sau 30,1 s: hết deadline 30 s của `mediaScan` khi encode ảnh hero | Base: run 41307497251 (`9348939`), 41064277869 (`9c44483`). PR #76: run 41312662666 đỏ lần đầu, chạy lại cùng SHA xanh | Chưa rõ vì sao encode vượt 30 s; không phải hồi quy của PR #76 (không đổi worker), chưa có story xử lý |
 
-## Thay đổi giao diện có chủ đích (E11-S03)
-
-`compare`/`matrix` so PR với baseline của base, nên một PR cố ý đổi pixel (vd. checkbox đồng ý trên mọi form lead) luôn
-đỏ. Khai báo trong **mô tả PR** một dòng `Visual intended: lead-form, calculator, dealer, /lien-he` — section type (khớp ô
-matrix `<type>/<theme>`) hoặc route chính xác (`visual.spec`). Sau khi Playwright lỗi, `scripts/ci/visual-intended.mjs`
-cho job qua **chỉ khi** mọi test lỗi là diff ảnh (`toHaveScreenshot`) thuộc danh sách; ô ngoài danh sách, timeout, lỗi
-tương phản/off-token vẫn đỏ. Report luôn được upload để review ảnh. Sửa mô tả PR không tự chạy lại CI — khai báo trước
-khi push hoặc chạy lại job. Baseline của base tự sinh lại sau merge.
-
-## Baseline local và CI
-
-Baseline/report/test output đều được `.gitignore`: **không commit ảnh hoặc report**. Baseline nằm tại
-`__screenshots__/{platform}/{projectName}` (`win32` local, `linux` CI), vì font/render giữa Windows và Linux khác nhau.
-So sánh phải dùng cùng OS/browser version; xem [hướng dẫn Playwright](https://playwright.dev/docs/test-snapshots).
-Muốn chạy giống CI ở local, dùng Linux/WSL hoặc image `mcr.microsoft.com/playwright:v1.58.2-noble` với các lệnh trên.
-Môi trường build cần cấu hình catalog mặc định; không dùng env local tắt catalog hoặc thay site mode.
-
-CI `visual.yml`:
-
-- Push có thay đổi liên quan vào `mono-repo-multi-tenent` hoặc dispatch trên branch này sinh artifact
-  `visual-baseline` Linux, giữ 90 ngày. Sau thay đổi giao diện có chủ đích, merge được duyệt sẽ cập nhật artifact.
-- PR chạm web/UI/sections/themes/tokens/harness/lockfile/workflow so với artifact push thành công gần nhất của base.
-  Nếu base vừa đổi giao diện, PR cũ cần rebase. Check chưa được đặt required.
-- Thiếu/hết hạn artifact: tạo worktree merge-base, cài/build bằng lockfile của base rồi chạy **harness PR** trên server
-  của worktree để tạo baseline. Cách này hoạt động cả PR đầu tiên khi base chưa có `tooling/visual`.
-  `VISUAL_WEB_ROOT` chỉ đổi thư mục server cho fallback CI, không đổi nguồn baseline sang app PR.
-- PR thêm/đổi tên route hoặc thay đổi harness/browser khiến artifact cũ không tương thích: cần cập nhật baseline base
-  có chủ đích; không tạo baseline từ app PR để tự cho qua thay đổi.
-- Fail: artifact `visual-report` giữ 14 ngày, gồm HTML và test output. Tải artifact, mở `playwright-report/index.html`.
-
-Không chỉnh `ci.yml` cũ trong story này. CI xanh và review độc lập do playbook xác nhận trên PR.
-
 ## Ma trận section
 
 Mở `/lab/sections/matrix` (production cần `LAB_ENABLED=true`) hoặc
@@ -188,26 +111,9 @@ Mở `/lab/sections/matrix` (production cần `LAB_ENABLED=true`) hoặc
 theme/variant được đọc từ registry. Query bỏ id lạ, bỏ trùng; không còn lựa chọn hợp lệ thì hiển thị tất cả.
 Trang demo `/lab/sections` vẫn dùng registry demo riêng.
 
-```sh
-pnpm turbo run build --filter=web
-pnpm --filter @solar/visual matrix:update
-pnpm --filter @solar/visual matrix:test
-pnpm --filter @solar/visual matrix:report
-```
-
-`pnpm visual:matrix` build rồi so ma trận. Windows có thể dùng `VISUAL_WORKERS=2` và server riêng như hướng dẫn ở trên;
-server riêng **phải bật `LAB_ENABLED=true`**. Tests lấy type/variant từ registry và cả 15 theme hiện có,
-chạy ở 390/1440 × light/dark. Mỗi test chỉ render một type/theme; axe duyệt trang một lần cho các variant.
-Setup kiểm registry thực tế trước mọi project. Project `matrix-*` có baseline riêng, không thay 48 ảnh cũ.
-Thứ tự theme → type rải hero/calculator/segments vào các shard, tránh dồn mọi theme của section chậm vào một shard.
-`matrix:update` lưu registry của source baseline vào `matrix-manifest.json`; so ảnh bắt buộc cho mọi ô trong manifest,
-thiếu PNG làm fail. Chỉ ô không tồn tại trong registry exact-base được ghi `baseline-new`; màu token và axe vẫn kiểm.
-`node tooling/visual/matrix-baseline.js <snapshot-directory>` kiểm đủ PNG của manifest ở cả bốn project.
-Artifact cũ thiếu manifest hoặc snapshot được sinh lại từ exact-base, không từ app PR.
-Matrix ẩn widget của shell nằm ngoài ô (`body > [data-widget]`) trước khi chụp, giữ widget bên trong ô.
-Widget fixed theo viewport từng gây nhiễu trên ô dài khi Playwright cuộn/chụp. Manifest ghi
-`capturePolicy: isolated-site-widgets`; cache dùng cơ chế chụp cũ bị từ chối để CI chụp exact-base bằng harness hiện tại.
-Ngưỡng so ảnh vẫn 0,5%; không thay PNG baseline bằng ảnh của PR.
+`pnpm test:matrix` build rồi chạy mọi type × theme ở 390/1440 × sáng/tối; type/variant lấy từ registry. Mỗi test chỉ
+render một type/theme, axe duyệt trang một lần cho các variant. Thứ tự theme → type rải section chậm vào các shard.
+Matrix ẩn widget của shell nằm ngoài ô (`body > [data-widget]`), giữ widget bên trong ô.
 
 Computed-style kiểm RGB với sai số ±1 và mọi alpha; transparent hợp lệ. Duyệt phần tử hiển thị và pseudo-element,
 kiểm màu chữ, nền/gradient, viền có width, outline, decoration, shadow, SVG fill/stroke. Dạng màu chưa hỗ trợ bị báo lỗi.
@@ -217,13 +123,9 @@ Chỉ SVG trong `packages/ui/brand-icons` có `data-brand-icon` được loại 
 `matrix-report/index.html` hiển thị type/variant × theme/viewport/mode, số màu ngoài token, thời gian wall-clock từ
 Playwright JSON reporter và node tương phản < AA. Đỏ = lỗi tương phản, cam = ngoài token, “Cần kiểm tra” = axe không
 đánh giá được; không có violation không đồng nghĩa đã chứng nhận AA. Lỗi tương phản chỉ ghi report, màu ngoài token
-và snapshot sai làm test fail. JSON từng ô ở `test-results/matrix/**/cells.json`, tổng lượt chạy ở `test-results/matrix-run.json`;
-output được Playwright làm mới mỗi lượt để không lấy kết quả cũ. Report/baseline/output không commit.
-CI chạy bốn project × bốn shard độc lập trên một bản build web chung (`matrix-build`), ngân sách sinh baseline/so ảnh mỗi shard 10 phút; fallback exact-base sinh đúng shard
-trước so sánh. Legacy/lab và `test:sections` chạy trong job riêng để matrix không cắt mất coverage đó.
-Mỗi shard upload report/JSON/trace 14 ngày kể cả khi fail. Report giữ partial cells và ghi “Lượt chạy bị ngắt” nếu
-JSON reporter chưa hoàn tất; trạng thái test lỗi vẫn do Playwright/CI quyết định. Thời gian CI cần xác nhận trên PR.
-Push base sinh matrix baseline theo cùng shard, gộp và kiểm đủ tập PNG rồi mới xuất artifact `matrix-baseline` 90 ngày.
+làm test fail. JSON từng ô ở `test-results/matrix/**/cells.json`, tổng lượt chạy ở `test-results/matrix-run.json`;
+output được Playwright làm mới mỗi lượt để không lấy kết quả cũ. Report/output không commit.
+CI (`visual.yml`) build web một lần, chạy `pages` và bốn project × hai shard của matrix, lưu report 14 ngày.
 
 ## Turnstile 3 form (E11-S02)
 
@@ -243,13 +145,5 @@ Script chụp 900px đầu từng cell ở viewport 1440px, xuất WebP 320×200
 Chạy lại sau khi thêm variant/theme. Có thể chụp một phần bằng `THUMBNAILS_TYPES=hero,projects`
 và `THUMBNAILS_THEMES=t12,t15`; manifest chỉ khai báo file đã sinh. Test cms-ui kiểm đủ toàn bộ registry × theme.
 
-CI `Section thumbnails` (E12-S03) sinh lại ảnh khi đầu vào lab hoặc script/manifest/thumbnail đổi,
-theo bộ `thumbnails` trong `scripts/ci/checks-map.mjs`; không kéo thêm shard matrix.
-Thiếu/thừa file so với commit hoặc manifest đổi sẽ báo lỗi. Chỉ khác byte WebP thì báo notice
-(ảnh sinh trên Linux có thể khác Windows). Artifact `section-thumbs` luôn được tải lên để xem và cập nhật:
-
-```sh
-gh run download <id> -n section-thumbs -D .
-```
-
-Chạy lệnh từ gốc repo để khôi phục đúng đường dẫn ảnh và manifest, kiểm tra diff rồi commit nếu cần.
+Đây là ảnh sản phẩm hiện trong CMS, không phải ảnh kiểm thử. CI không sinh lại; test `thumbnails.test.ts` của cms-ui báo đỏ
+khi thiếu ảnh cho variant hoặc theme mới.

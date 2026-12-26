@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import { fixture } from "./tenant.global-setup";
 import sharp from "sharp";
 
@@ -179,36 +177,27 @@ test("brand font and favicon", async ({ page, browser }) => {
   } finally { fixture("cleanup"); }
 });
 
-test("backup restore renders identical home", async ({ page }, info) => {
+test("backup restore renders identical home", async ({ page }) => {
   test.setTimeout(180_000);
   fixture("backup-restore");
-  // The source page is the baseline; it is written per run and never committed.
-  const snapshot = info.snapshotPath("backup-restore-home.png");
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const capture = async (host: string) => {
       expect((await page.goto(origin(host), { waitUntil: "networkidle" }))?.status()).toBe(200);
       // Dynamic islands (projects t14 tabs) select their first panel only after the chunk mounts.
       await page.waitForFunction(() => document.querySelector("[role=tabpanel][hidden]") !== null);
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        // Off-screen lazy images never load on their own, so decode() would wait forever.
-        await Promise.all(Array.from(document.images).map(img => {
-          img.loading = "eager";
-          return Promise.race([img.decode().catch(() => undefined), new Promise(done => setTimeout(done, 5_000))]);
-        }));
-      });
-      return page.screenshot({ fullPage: true, animations: "disabled" });
+      return page.evaluate(() => ({
+        sections: [...document.querySelectorAll("[data-section-type]")].map((node) => node.getAttribute("data-section-type")),
+        text: document.body.innerText,
+        images: [...document.images].map((image) => image.alt),
+        theme: [...document.documentElement.attributes].map(({ name, value }) => `${name}=${value}`),
+      }));
     };
     const reference = await capture("t15");
-    await mkdir(dirname(snapshot), { recursive: true }); await writeFile(snapshot, reference);
-    const restored = await capture("clone");
-    expect(restored).toMatchSnapshot("backup-restore-home.png", { maxDiffPixelRatio: 0.01 });
-    await info.attach("source-home", { body: reference, contentType: "image/png" });
-    await info.attach("restored-home", { body: restored, contentType: "image/png" });
+    expect(reference.sections.length).toBeGreaterThan(0);
+    expect(await capture("clone")).toEqual(reference);
   } finally {
     fixture("backup-cleanup");
-    await rm(dirname(snapshot), { recursive: true, force: true });
   }
 });
 
@@ -238,7 +227,7 @@ test.beforeAll(async ({ request }) => {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("t15-consult-shown", "1"));
 });
-test("A/B/A/B share one instance: theme, content, chrome and metadata follow the host", async ({ page }, info) => {
+test("A/B/A/B share one instance: theme, content, chrome and metadata follow the host", async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -265,13 +254,6 @@ test("A/B/A/B share one instance: theme, content, chrome and metadata follow the
       expect(jsonLd.map((value) => JSON.parse(value)).find((value) => value["@graph"])?.["@graph"][0]).toMatchObject({ "@type": "Organization", url: `${origin(id)}/` });
     }
     tokens.set(id, await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--c-primary")));
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(origin(id), { waitUntil: "networkidle" });
-      const screenshot = info.outputPath(`${id}-${width}.png`);
-      await page.screenshot({ path: screenshot, fullPage: true, caret: "initial" });
-      await info.attach(`${id}-${width}`, { path: screenshot, contentType: "image/png" });
-    }
   }
   expect(tokens.get("t15")).not.toEqual(tokens.get("t12"));
   expect(errors).toEqual([]);
@@ -388,7 +370,7 @@ test.describe("review fixtures: EN, complete cart lookup, mobile controls and th
     test.afterAll(() => { fixture("cleanup"); });
   }
   const url = "http://review.localhost:3211";
-  test("home section, quick view, packages and actual cart keep EN prices after switching and reload", async ({ page }, info) => {
+  test("home section, quick view, packages and actual cart keep EN prices after switching and reload", async ({ page }) => {
     await page.context().addCookies([{ name: "solar-locale", value: "vi", url }]);
     await page.goto(url, { waitUntil: "networkidle" });
     await expect(page.locator("html")).toHaveAttribute("lang", "vi");
@@ -433,7 +415,6 @@ test.describe("review fixtures: EN, complete cart lookup, mobile controls and th
       await expect(cart).toContainText("Original price");
       await expect(cart).toContainText("Save 20%");
       await expect(cart).not.toContainText(/Liên hệ|Giá gốc|Giảm/);
-      if (reload) await page.screenshot({ path: info.outputPath("home-cart-en-after-reload.png") });
       await page.keyboard.press("Escape");
     }
   });
@@ -548,7 +529,7 @@ test.describe("review fixtures: EN, complete cart lookup, mobile controls and th
     await expect(page.locator('[data-widget="commitments-strip"]')).toContainText("Free site survey");
   });
   for (const width of [390, 1440]) {
-  test(`${width}: 49th SKU stays in cart; detail content and keyboard dialogs`, async ({ page }, info) => {
+  test(`${width}: 49th SKU stays in cart; detail content and keyboard dialogs`, async ({ page }) => {
     await page.route("https://media.example.test/**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>' }));
       await page.setViewportSize({ width, height: 900 });
       await page.goto(url + "/san-pham/review-sku-48", { waitUntil: "networkidle" });
@@ -598,7 +579,6 @@ test.describe("review fixtures: EN, complete cart lookup, mobile controls and th
           expect(links).toBe(3);
           await expect(page.locator('main a[href="/cong-trinh/review-project"]')).toBeVisible();
         }
-        await page.screenshot({ path: info.outputPath(`${width}-${path.split("/")[1]}.png`), fullPage: true, caret: "initial" });
       }
   });
   }

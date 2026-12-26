@@ -40,7 +40,7 @@ Tham số: `$ARGUMENTS`
 - Một phiên Claude cho mỗi giai đoạn (plan+thực thi / kiểm local / CI+review): phiên kéo dài nhiều giờ làm cửa sổ VS Code
   phình 3–5 GB và crash OOM (E11-S03: 8 lần/ngày). Lệnh dài dùng `doctor.mjs run`, ghi log ra file để phiên sau đọc tiếp.
 - Không đổi branch giữa chừng để "thử" script; kiểm tra script ngay trên branch đang làm.
-- Không tự viết script chụp ảnh/probe trình duyệt: MCP `playwright` → lỗi thì `playwright-cli` → bằng chứng lâu dài thì
+- Không chụp ảnh màn hình (AGENTS.md §3), không tự viết script probe trình duyệt: MCP `playwright` → lỗi thì `playwright-cli` → bằng chứng lâu dài thì
   spec trong `tooling/visual`.
 
 ## Skill (E0-S07, cập nhật sau retro E7-S03)
@@ -58,7 +58,7 @@ thiếu `ponytail`/`codegraph`). Quy tắc `AGENTS.md` (token, schema, tenant, e
 | `verification-before-completion` (obra/superpowers) | 4, 5, 7 | ✔ | Chỉ báo "qua/xong/flaky" khi đã chạy lệnh và thấy output; ghi đúng tên test |
 | `receiving-code-review` (obra/superpowers) | 6 | ✔ | Thẩm định finding trước khi sửa; sửa theo bất biến, không sửa mù; sai → rebuttal |
 | `debugging-and-error-recovery` | 4, CI đỏ | khi lỗi | Lỗi chưa rõ nguyên nhân |
-| `playwright-cli` | 3 (design pass) | khi MCP lỗi | Chụp/kiểm trang thay MCP `playwright` |
+| `playwright-cli` | 3 (design pass) | khi MCP lỗi | Kiểm trang thay MCP `playwright` |
 | `webapp-testing` (anthropics) | 3 | khi cần | Viết spec e2e Playwright trong `tooling/visual` |
 | `frontend-design` (anthropics), `ui-ux-pro-max`, `design-system`, `web-design-guidelines` | 3 (design pass, `claude`) | ✔ story UI | Bố cục, typography, tương phản, a11y, rà theo Web Interface Guidelines |
 | `design-taste-frontend`, `redesign-existing-projects` (Leonxlnx/taste-skill) | 3 (design pass trang công khai `apps/web`) | ✔ section/theme | Checklist "AI tells", critique, `inspect.mjs`; bảng màu/font của skill phải đổi thành token trong `packages/themes`. **Không** dùng cho `apps/admin`/`apps/console` (skill ghi rõ không cho dashboard). Không dùng `assets.mjs` (tải ảnh mạng) |
@@ -188,9 +188,9 @@ Cả hai trường hợp: câu hỏi `[chặn]` → AskUserQuestion, ghi câu tr
    xem file đó: thuộc story thì commit kèm message phù hợp `[<ID>]`; không thì để nguyên và báo người dùng.
 
 **`split`** — thêm Claude design pass sau khi Codex dựng xong:
-1. Chạy trang thật, dùng MCP `playwright` (không kết nối được → skill `playwright-cli`; không tự viết script) chụp các
-   trang/section của story ở 390px và 1440px (light/dark nếu theme có, ≥ 3 theme với section variant). Story port
-   template: so với branch gốc (`git show`/ảnh chụp branch gốc). **Trang cần DB/đăng nhập** (admin, console) và component
+1. Chạy trang thật, dùng MCP `playwright` (không kết nối được → skill `playwright-cli`; không tự viết script) mở và
+   kiểm các trang/section của story ở 390px và 1440px (light/dark nếu theme có, ≥ 3 theme với section variant). Story port
+   template: so với branch gốc (`git show`). **Trang cần DB/đăng nhập** (admin, console) và component
    trong `packages/*` → dựng trang lab trong `apps/web /lab/<tên>` (chặn bằng `LAB_ENABLED` như các lab khác) + spec
    trong `tooling/visual` (config `playwright.sections.config.ts` hoặc tương tự): hydrate/console sạch, axe WCAG A/AA,
    390/1440 không tràn, bàn phím, reduced motion. Không dùng harness SSR tạm làm bằng chứng.
@@ -201,7 +201,7 @@ Cả hai trường hợp: câu hỏi `[chặn]` → AskUserQuestion, ghi câu tr
 3. `node scripts/agents/run.mjs stale <S.base>` — design pass đổi chữ/aria mà spec/test cũ còn tìm → sửa spec ngay
    (E7-S07). Rồi chạy lại các e2e trong "Kiểm local bắt buộc" có trang vừa chỉnh.
    Commit `style(<scope>): design pass … [<ID>]` + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-   Ảnh chụp lưu `<S.runDir>/screenshots/`. Ghi ngắn vào `<S.runDir>/design-pass.md` những gì đã chỉnh.
+   Không lưu ảnh chụp. Ghi ngắn vào `<S.runDir>/design-pass.md` những gì đã chỉnh.
 
 **`claude`** — Claude làm toàn bộ (story thiết kế UX mới):
 1. Load skill `solar-story-exec` và làm đúng quy tắc của nó như Codex (TDD theo bảng case biên, ponytail mức `full`,
@@ -262,8 +262,6 @@ Codex là người viết → làm bước này trong cùng lượt `solar-story
 
 1. `git ls-remote --exit-code --heads origin <S.base>` không có → `git push -u origin <S.base>` (báo một dòng).
 2. `git push -u origin <S.branch>` (không `--force`; lỗi → báo nguyên văn, dừng).
-   Story cố ý đổi pixel (design pass, section/theme): thêm vào body dòng `Visual intended: <type>, …, /<route>` **trước khi push**
-   (`tooling/visual/README.md` › Thay đổi giao diện có chủ đích); không khai báo thì `compare`/`matrix` đỏ.
 3. `node scripts/agents/run.mjs pr-body <ID>` → `{title, bodyFile, base, head}`. Tạo PR với nội dung file đó, thử lần
    lượt, cách nào được thì dừng:
    1. GitHub MCP `create_pull_request` (ToolSearch `+github pull request` nếu chưa tải).

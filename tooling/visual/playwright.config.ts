@@ -3,26 +3,14 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["visual.spec.ts", "lab.spec.ts"],
+  testMatch: ["pages.spec.ts", "lab.spec.ts"],
   fullyParallel: true,
   // Keep Playwright's default; allow constrained local machines to limit browser processes.
   workers: process.env.VISUAL_WORKERS ? Number(process.env.VISUAL_WORKERS) : undefined,
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
-  // Comparison never creates or replaces a baseline; the CLI update flag overrides this.
-  updateSnapshots: "none",
-  snapshotPathTemplate: "{testDir}/__screenshots__/{platform}/{projectName}/{arg}{ext}",
-  // JSON lets CI accept diffs a PR declares as intended (scripts/ci/visual-intended.mjs).
-  reporter: [["html", { outputFolder: "playwright-report", open: "never" }], ["list"], ["json", { outputFile: "test-results/visual-run.json" }]],
-  expect: {
-    timeout: 15_000,
-    toHaveScreenshot: {
-      animations: "disabled",
-      caret: "hide",
-      maxDiffPixelRatio: 0.005,
-      scale: "css",
-    },
-  },
+  reporter: [["html", { outputFolder: "playwright-report", open: "never" }], ["list"]],
+  expect: { timeout: 15_000 },
   use: {
     browserName: "chromium",
     baseURL: "http://localhost:3210",
@@ -40,7 +28,7 @@ export default defineConfig({
   ),
   webServer: {
     command: "pnpm --filter web start --port 3210",
-    // CI's first run uses this harness against merge-base, where tooling/visual may not exist yet.
+    // Run these specs against another checkout (README: Chạy lại một test trên base).
     cwd: process.env.VISUAL_WEB_ROOT || resolve(__dirname, "../.."),
     url: "http://localhost:3210",
     reuseExistingServer: !process.env.CI,

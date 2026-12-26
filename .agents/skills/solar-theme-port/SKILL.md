@@ -28,7 +28,7 @@ Theme chỉ là dữ liệu: `packages/themes/tNN/theme.ts` thỏa `ThemeTokens`
    (không nạp font của theme khác).
 6. **Preset**: tạo `packages/presets/tNN.json` = theme + danh sách section/variant theo đúng thứ tự trang chủ gốc
    (xem `roadmap/01-template-analysis.md`).
-7. **Kiểm tra trực quan**: `/lab/themes/tNN` hiển thị toàn bộ section đã port bằng theme này; chụp so sánh với
+7. **Kiểm tra trực quan**: `/lab/themes/tNN` hiển thị toàn bộ section đã port bằng theme này; mở và so (không chụp ảnh) với
    branch gốc (chạy branch gốc trong worktree riêng) ở 390px và 1440px.
 
 ## Quy tắc

@@ -46,7 +46,6 @@ for (const id of ids) for (const width of [390, 1440]) test(`${id} preset and t1
     await expect(page.locator("[data-section-fallback]")).toHaveCount(0);
     await expect(page.locator('[data-section-type="calculator"], [data-section-type="products"], [data-section-type="packages"], [data-section-type="stats"], [data-section-type="faq"], [data-section-type="testimonials"], [data-section-type="lead-form"]')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: resolve(evidence, `after-${override ? "t15-" : ""}${width}.jpg`), fullPage: true, type: "jpeg", quality: 15, animations: "disabled" });
   }
   expect(errors).toEqual([]);
 });

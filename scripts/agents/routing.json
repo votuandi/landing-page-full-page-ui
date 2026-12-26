@@ -19,7 +19,7 @@
   "$regressionEvery": "Regression toàn bộ (local + CI nhãn `regression`) ở story thứ N kể từ dòng `regression: true` gần nhất trong roadmap/story-history.json (lịch sử hoàn thành, `story.mjs done` ghi). Story khác chỉ test code mới của nó (quyết định 23/10/2026, không theo epic, không nightly).",
   "claudeReviewModel": "sonnet",
 
-  "$modes": "claudeFull: Claude viết toàn bộ (thiết kế UX mới). split: Codex dựng code, Claude làm 'design pass' (chỉnh giao diện, chụp ảnh). Còn lại: Codex viết toàn bộ.",
+  "$modes": "claudeFull: Claude viết toàn bộ (thiết kế UX mới). split: Codex dựng code, Claude làm 'design pass' (chỉnh giao diện). Còn lại: Codex viết toàn bộ.",
   "claudeFull": [
     "E2-S07",
     "E7-S02", "E7-S04", "E7-S05", "E7-S08",
@@ -70,7 +70,7 @@
     "whenRelevant": {
       "debugging-and-error-recovery": "lệnh kiểm tra lỗi chưa rõ nguyên nhân",
       "webapp-testing": "viết spec e2e Playwright trong tooling/visual",
-      "playwright-cli": "chụp/kiểm trang khi MCP playwright lỗi (không tự viết script chụp ảnh)",
+      "playwright-cli": "kiểm trang khi MCP playwright lỗi (không chụp ảnh)",
       "security-and-hardening": "đụng tenant, auth, upload, dữ liệu cá nhân",
       "graphify": "câu hỏi kiến trúc dính tài liệu/ADR (python -m graphify query)",
       "source-driven-development": "tra tài liệu gốc của thư viện",

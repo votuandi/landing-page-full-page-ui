@@ -68,10 +68,11 @@ Ngoại lệ smoke: bộ `journey` chạy cả file trên mọi PR chạm `secti
 Chạy `pnpm audit --prod --audit-level high` trước bộ dài. `verify` kiểm lại audit trước Turbo.
 **Regression toàn bộ sau merge** chạy riêng theo `regressionEvery` (8). `S.regression.due` dự báo mốc,
 không mở rộng phạm vi PR. Sau merge, `story.mjs done` ghi lịch sử. Khi push lịch sử có mốc mới lên base,
-`regression.yml` chạy Workspace, Visual và Thumbnails. Xem [quy trình phát hành](TESTING.md#regression-sau-merge).
+`regression.yml` chạy Workspace và UI tests. Xem [quy trình phát hành](TESTING.md#regression-sau-merge).
 Không tự gắn nhãn `regression` hoặc đẩy commit rỗng. Chỉ yêu cầu full trên PR khi người dùng chỉ định.
-**Visual regression / matrix** chạy khi đầu vào pixel đổi hoặc chạy full. Thêm script mới, link workspace vào `package.json` hay đổi code không hiển thị không kéo bộ ảnh chụp; story
-cần kiểm hình mà bảng không bật → sửa bảng (kèm test trong `checks-map.test.mjs`), không chạy tay.
+**Không chụp hay so ảnh màn hình** (quyết định người dùng 26/12/2026), kể cả ảnh bằng chứng trong spec, plan, report, PR:
+kiểm giao diện bằng khẳng định Playwright (hiện đúng, không tràn 390/1440, axe, màu token, không lỗi trình duyệt).
+Bộ `pages`/`matrix` chạy khi đầu vào giao diện đổi hoặc chạy full; cần mà bảng không bật → sửa bảng (kèm test trong `checks-map.test.mjs`).
 Trước test/e2e: `node scripts/agents/doctor.mjs`; lệnh dài qua `doctor.mjs run --idle <phút> -- <lệnh>` (dừng khi treo).
 Sau 30 phút kể từ lúc bắt đầu story, báo thời gian đã dùng, bước chặn và dự kiến tiếp theo. Báo ngay khi lỗi hạ tầng lặp lại.
 **Ngân sách CI ≤ 20 phút** cho mọi job: gần chạm thì chia shard hoặc bỏ việc lặp, không nâng timeout, không bỏ test ([quy tắc](TESTING.md#ngân-sách-ci-tối-đa-20-phút)).
@@ -205,7 +206,7 @@ Tiến độ: `/get-progress [ID|Ex]` (`… progress`) báo % story/epic + ướ
 
 ## 7. Định nghĩa hoàn thành (DoD) cho mọi story
 
-1. Mọi AC của story đạt, có bằng chứng (test, ảnh chụp, log).
+1. Mọi AC của story đạt, có bằng chứng (test, log).
 2. `typecheck`, `lint`, `test` qua (CI build package đổi trên PR và build toàn bộ ở regression, xem §3); không còn vi phạm luật token (`pnpm lint:tokens` sau E2).
 3. Có test cho logic mới (unit với `node:test`/vitest; e2e Playwright cho luồng người dùng).
 4. Đã được review theo `reviewPolicy` (§6), mọi finding P0/P1 đã xử lý.

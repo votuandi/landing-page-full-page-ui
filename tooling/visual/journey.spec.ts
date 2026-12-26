@@ -60,7 +60,7 @@ async function expectLead(inbox: Page, leadId: string, name: string, fields: Rec
 }
 
 for (const id of ["t08", "t12", "t15"]) {
-  test(`${id}: trang chủ → phân khúc → hóa đơn → kết quả → báo giá → lead trong CMS`, async ({ page, browser }, info) => {
+  test(`${id}: trang chủ → phân khúc → hóa đơn → kết quả → báo giá → lead trong CMS`, async ({ page, browser }) => {
     test.setTimeout(240_000);
     await openInbox(page, id);
     const { visitor, errors } = await visit(page, id);
@@ -79,7 +79,6 @@ for (const id of ["t08", "t12", "t15"]) {
     await expect(bill).toHaveValue("50.000.000");
     await expect(cost).not.toHaveText(before ?? "");
     await expect(calculator.locator("[data-calculator-result]")).toBeVisible();
-    await info.attach(`${id}-result`, { body: await calculator.screenshot(), contentType: "image/png" });
 
     const name = `[DỮ LIỆU MẪU] Hành trình ${id} ${Date.now()}`;
     const form = calculator.locator("form");
@@ -100,7 +99,7 @@ for (const id of ["t08", "t12", "t15"]) {
 }
 
 for (const id of ["t13", "t15"]) {
-  test(`${id}: giỏ báo giá từ thẻ sản phẩm → lead trong CMS`, async ({ page }, info) => {
+  test(`${id}: giỏ báo giá từ thẻ sản phẩm → lead trong CMS`, async ({ page }) => {
     test.setTimeout(240_000);
     await openInbox(page, id);
     const { visitor, errors } = await visit(page, id);
@@ -112,7 +111,6 @@ for (const id of ["t13", "t15"]) {
     await cart.getByRole("button", { name: "Mở giỏ báo giá" }).click();
     const dialog = visitor.getByRole("dialog");
     const product = (await dialog.getByRole("listitem").first().getByRole("heading", { level: 3 }).textContent())!.trim();
-    await info.attach(`${id}-cart`, { body: await visitor.screenshot(), contentType: "image/png" });
 
     const name = `[DỮ LIỆU MẪU] Giỏ ${id} ${Date.now()}`;
     const leadId = await submitLead(dialog.locator("form"), name);
@@ -121,7 +119,7 @@ for (const id of ["t13", "t15"]) {
   });
 }
 
-test("t13: popup tư vấn tự mở khi cuộn → lead trong CMS", async ({ page }, info) => {
+test("t13: popup tư vấn tự mở khi cuộn → lead trong CMS", async ({ page }) => {
   test.setTimeout(240_000);
   await openInbox(page, "t13");
   const { visitor, errors } = await visit(page, "t13", { popup: true });
@@ -133,7 +131,6 @@ test("t13: popup tư vấn tự mở khi cuộn → lead trong CMS", async ({ pa
     await expect(dialog).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 60_000 });
   await dialog.getByRole("button", { name: "Nhận tư vấn ngay", exact: true }).click();
-  await info.attach("t13-popup", { body: await visitor.screenshot(), contentType: "image/png" });
 
   const name = `[DỮ LIỆU MẪU] Popup t13 ${Date.now()}`;
   const leadId = await submitLead(dialog.locator("form"), name);

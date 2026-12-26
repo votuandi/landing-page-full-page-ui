@@ -30,7 +30,7 @@ Mục tiêu: `packages/sections/<type>/<variant>.tsx` chạy đúng trong **mọ
 5. **Kiểm tra.**
    - `pnpm lint:tokens` (không vi phạm).
    - Fixture: `packages/sections/<type>/fixtures.ts` dùng chung cho mọi variant; render variant mới với fixture.
-   - Mở `/lab/sections/<type>/<variant>?theme=t08,t12,t15` (apps/web, chỉ ở dev) và chụp ảnh qua MCP `playwright`
+   - Mở `/lab/sections/<type>/<variant>?theme=t08,t12,t15` (apps/web, chỉ ở dev) và kiểm qua MCP `playwright` (không chụp ảnh)
      với ít nhất 3 theme, cả light/dark nếu theme có dark. So sánh tương phản chữ (AA).
    - Đổi variant khác của cùng type trên cùng dữ liệu: không mất trường nào.
 6. Ghi variant vào bảng trong `roadmap/01-template-analysis.md` (cột "Đã port").

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("t15-consult-shown", "1"));
 });
 
-test("10 premium sections render with collection content and no browser errors", async ({ page }, testInfo) => {
+test("10 premium sections render with collection content and no browser errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(error.message));
@@ -19,7 +19,6 @@ test("10 premium sections render with collection content and no browser errors",
   await expect(page.locator('[data-section-type="products"] article')).toHaveCount(8);
   await expect(page.locator('[data-section-type="branch-map"]')).toContainText("TP. Hồ Chí Minh");
   expect(errors).toEqual([]);
-  await testInfo.attach("lab-t15-premium", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("products quick view traps focus, closes with Escape and adds to the existing quote drawer", async ({ page }) => {

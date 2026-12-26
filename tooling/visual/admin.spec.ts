@@ -10,7 +10,7 @@ const platformDomain = process.env.ADMIN_E2E_PLATFORM_DOMAIN ?? "solar.localhost
 const origin = (slug = "admin-e7-a") => `http://${slug}.admin.${platformDomain}:3300`;
 const password = () => `${process.env.SEED_PASSWORD!}-t15`;
 
-test("lead inbox: mọi form tenant, live ≤5s, draft note, CSV, chăm sóc và quyền", async ({ page, browser }, info) => {
+test("lead inbox: mọi form tenant, live ≤5s, draft note, CSV, chăm sóc và quyền", async ({ page, browser }) => {
   test.setTimeout(240000);
   const slug = "admin-e11-leads", url = origin(slug);
   fixture("lead-inbox-setup");
@@ -89,7 +89,6 @@ test("lead inbox: mọi form tenant, live ≤5s, draft note, CSV, chăm sóc và
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-      await info.attach(`lead-inbox-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
     }
     fixture("lead-inbox-policy", "view-only"); await page.reload();
     await expect(page.getByRole("button", { name: "Lưu lead", exact: true })).toHaveCount(0);
@@ -183,7 +182,7 @@ async function uploadImage(page: Page, png: Buffer, scan = true) {
   return id;
 }
 
-test("media status", async ({ page }, info) => {
+test("media status", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
   await page.goto(origin() + "/media");
@@ -204,7 +203,6 @@ test("media status", async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-    await info.attach(`media-status-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   }
   await page.context().clearCookies();
   await login(page, "owner@demo.vn", `${process.env.SEED_PASSWORD}-t12`, "admin-e7-b");
@@ -219,7 +217,7 @@ test("media status", async ({ page }, info) => {
   await expect(page.getByRole("heading", { name: "Bạn không có quyền truy cập" })).toBeVisible();
 });
 
-test("media library: upload, alt, focal, usage, delete confirm", async ({ page, browser }, info) => {
+test("media library: upload, alt, focal, usage, delete confirm", async ({ page, browser }) => {
   await login(page);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
   await page.goto(origin() + "/media");
@@ -278,11 +276,9 @@ test("media library: upload, alt, focal, usage, delete confirm", async ({ page, 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-    await info.attach(`media-library-detail-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
     await page.goto(origin() + "/media");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-    await info.attach(`media-library-grid-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
     await page.goto(origin() + `/media/${id}`);
   }
   // Native GET and Server Action forms remain usable before hydration / without JavaScript.
@@ -308,7 +304,7 @@ test("media library: upload, alt, focal, usage, delete confirm", async ({ page, 
   expect((await page.goto(origin("admin-e7-b") + `/media/${secondId}`))?.status()).toBe(404);
 });
 
-test("brand font and favicon", async ({ page }, info) => {
+test("brand font and favicon", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
   const png = await sharp({ create: { width: 24, height: 32, channels: 3, background: "red" } }).png().toBuffer();
@@ -338,7 +334,6 @@ test("brand font and favicon", async ({ page }, info) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await info.attach(`brand-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   }
   await page.getByRole("radio", { name: "Biểu tượng mặc định", exact: true }).check();
   await page.getByRole("button", { name: "Lưu biểu tượng", exact: true }).click();
@@ -419,7 +414,7 @@ test("owner downloads backup, staff is forbidden", async ({ page, browser }) => 
   } finally { await context.close(); }
 });
 
-test("products: CSV export, preview error, import", async ({ page }, info) => {
+test("products: CSV export, preview error, import", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
   await page.goto(origin() + "/noi-dung/san-pham");
@@ -466,7 +461,6 @@ test("products: CSV export, preview error, import", async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`csv-${width}.png`), fullPage: true });
   }
   await upload([rows[0], valid]);
   await expect(csvPanel.getByText("Cập nhật", { exact: true })).toBeVisible();
@@ -492,7 +486,6 @@ test("dashboard tiles by role", async ({ page, browser }) => {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: resolve(__dirname, `../../.agent-runs/E7-S11/screenshots/dashboard-${width}.png`), fullPage: true });
   }
   const context = await browser.newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
   try {
@@ -547,7 +540,6 @@ test("company settings: save, reload, permission, axe and responsive", async ({ 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: resolve(__dirname, `../../.agent-runs/E7-S07/screenshots/company-${width}.png`), fullPage: true });
   }
   const editor = await page.context().browser()!.newContext();
   try {
@@ -584,7 +576,6 @@ test("appearance: colors, theme content preservation, preview, axe and responsiv
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: resolve(__dirname, `../../.agent-runs/E7-S07/screenshots/appearance-${width}.png`), fullPage: true });
   }
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: /Xem thử/ }).first().click();
@@ -723,7 +714,7 @@ test("content editor: editor can edit, viewer cannot", async ({ page }) => {
   await expect(page.getByTestId("content-editor")).toHaveCount(0);
 });
 
-test("collections: create project, publish, duplicate, reorder", async ({ page }, info) => {
+test("collections: create project, publish, duplicate, reorder", async ({ page }) => {
   await login(page);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
   await page.goto(origin() + "/noi-dung");
@@ -746,7 +737,6 @@ test("collections: create project, publish, duplicate, reorder", async ({ page }
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`collections-${colorScheme}-${width}.png`), fullPage: true });
   }
   await page.emulateMedia({ colorScheme: "light" });
   await page.getByLabel("Tìm kiếm", { exact: true }).fill("da nang"); await page.getByRole("button", { name: "Áp dụng" }).click();
@@ -834,7 +824,7 @@ test("page catalog applies without JavaScript, required pages stay locked", asyn
   } finally { await context.close(); }
 });
 
-test("host errors have no login; cross-tenant/platform/client credentials and copied cookies are rejected", async ({ page, request }, info) => {
+test("host errors have no login; cross-tenant/platform/client credentials and copied cookies are rejected", async ({ page, request }) => {
   for (const [host, status] of [[`missing.admin.${platformDomain}`, 404], [`admin-e7-paused.admin.${platformDomain}`, 403], [`${platformDomain}`, 404]] as const) {
     const response = await request.get("http://localhost:3300/dang-nhap", { headers: { Host: host } });
     expect(response.status()).toBe(status);
@@ -870,7 +860,6 @@ test("host errors have no login; cross-tenant/platform/client credentials and co
   const localResponse = await apiSession(page);
   expect(localResponse.status()).toBe(200);
   expect((await localResponse.json()).accountId).toBe(plus.accountId);
-  await page.screenshot({ path: info.outputPath("admin-dashboard.png"), fullPage: true });
 });
 
 test("temporary password forces change; expired temporary password fails", async ({ page }) => {
@@ -889,7 +878,7 @@ test("temporary password forces change; expired temporary password fails", async
   await expect(page.getByRole("heading", { name: "Bảo vệ quyền truy cập" })).toBeVisible({ timeout: 90_000 });
 });
 
-test("editor has neither menu nor page access to restricted settings", async ({ page }, info) => {
+test("editor has neither menu nor page access to restricted settings", async ({ page }) => {
   await login(page, "editor_admin");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
@@ -897,7 +886,6 @@ test("editor has neither menu nor page access to restricted settings", async ({ 
   const menu = page.getByRole("navigation", { name: "Điều hướng quản trị" });
   await expect(menu.getByRole("link", { name: "Trang & Section", exact: true })).toBeVisible();
   for (const label of ["Tên miền", "Gói", "Tài khoản & nhân viên"]) await expect(menu.getByRole("link", { name: label, exact: true })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("admin-editor-mobile.png"), fullPage: true });
   for (const path of ["/ten-mien", "/goi", "/nhan-vien"]) {
     expect((await page.goto(origin() + path))?.status()).toBe(403);
     await expect(page.getByRole("heading", { name: "Bạn không có quyền truy cập" })).toBeVisible();
@@ -981,7 +969,7 @@ test("invite and reset forms work without JavaScript and consume each link once"
   } finally { await context.close(); fixture("owner-reset"); }
 });
 
-test("owner shell lists every story screen, marks the current page, and main admin pages pass axe", async ({ page }, info) => {
+test("owner shell lists every story screen, marks the current page, and main admin pages pass axe", async ({ page }) => {
   // admin-e7-b: earlier tests change the admin-e7-a owner password and enable TOTP.
   const site = "admin-e7-b";
   await login(page, "owner@demo.vn", `${process.env.SEED_PASSWORD}-t12`, site);
@@ -996,7 +984,6 @@ test("owner shell lists every story screen, marks the current page, and main adm
       await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
       await page.goto(origin(site) + path);
       if (heading) await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      await page.screenshot({ path: info.outputPath(`admin-${path === "/" ? "tong-quan" : path.slice(1)}-${width}.png`), fullPage: true });
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(" ")).join(", ")}`), `${path} @${width}`).toEqual([]);
     }
@@ -1029,7 +1016,6 @@ test("lead channels: telegram CRUD, gửi thử, SSRF, webhook key once, plan ga
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: resolve(__dirname, `../../.agent-runs/E11-S02/screenshots/lead-channels-${width}.png`), fullPage: true });
   }
   // AC3 through the UI: an internal address is refused before anything is stored.
   await page.getByRole("textbox", { name: "Tên kênh" }).fill("[DỮ LIỆU MẪU] Webhook nội bộ");
@@ -1119,7 +1105,6 @@ test("tên miền gửi: DNS, trạng thái, cách ly tenant, gói thấp, axe, 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: resolve(__dirname, `../../.agent-runs/E11-S06/screenshots/sender-domain-pending-${width}.png`), fullPage: true });
   }
   await card.getByRole("button", { name: "Kiểm tra" }).click();
   await expect(status).toContainText("Nền tảng chưa cấu hình khóa quản lý tên miền gửi email");
@@ -1273,7 +1258,7 @@ test("staff: chuyển client thành nhân viên, chuyển quyền owner rồi tr
   await expect(staffValue(page, "owner@demo.vn", "Chủ sở hữu")).toBeVisible();
 });
 
-test("staff: danh sách và phiên qua axe, 390/1440, bàn phím, đăng xuất thiết bị khác, tắt JS", async ({ page, browser }, info) => {
+test("staff: danh sách và phiên qua axe, 390/1440, bàn phím, đăng xuất thiết bị khác, tắt JS", async ({ page, browser }) => {
   const site = "admin-e11-leads";
   await login(page, "owner@demo.vn", password(), site);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
@@ -1289,12 +1274,11 @@ test("staff: danh sách và phiên qua axe, 390/1440, bàn phím, đăng xuất 
     await editor.locator("summary").focus();
     await page.keyboard.press("Enter");
     await expect(editor.getByRole("button", { name: "Khóa" })).toBeVisible();
-    for (const [path, name] of [["/nhan-vien", "nhan-vien"], ["/tai-khoan/bao-mat", "bao-mat"]]) {
+    for (const path of ["/nhan-vien", "/tai-khoan/bao-mat"]) {
       await page.goto(origin(site) + path);
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
         if (path === "/nhan-vien") await page.locator("details").first().evaluate((node: HTMLDetailsElement) => { node.open = true; });
-        await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), fullPage: true });
         const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
         expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(" ")).join(", ")}`), `${path} @${width}`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} @${width}`).toBe(true);
@@ -1316,7 +1300,7 @@ test("staff: danh sách và phiên qua axe, 390/1440, bàn phím, đăng xuất 
 });
 
 // E12-S07 — landing pages. admin-e7-b (premium) has a home with header/footer from `landing-reset`.
-test("landing page: tạo từ mẫu, SEO, ẩn header, xuất bản, /<slug> và sitemap", async ({ page, browser }, info) => {
+test("landing page: tạo từ mẫu, SEO, ẩn header, xuất bản, /<slug> và sitemap", async ({ page, browser }) => {
   test.setTimeout(240_000);
   fixture("landing-reset");
   const site = "admin-e7-b", slug = `e2e-landing-${Date.now().toString(36)}`, publicOrigin = `http://${site}.${platformDomain}:3212`;
@@ -1334,7 +1318,6 @@ test("landing page: tạo từ mẫu, SEO, ẩn header, xuất bản, /<slug> v�
     await page.emulateMedia({ colorScheme }); await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`landing-new-${colorScheme}-${width}.png`), fullPage: true });
   }
   await page.emulateMedia({ colorScheme: "light" }); await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel("Tên trang", { exact: true }).fill("[DỮ LIỆU MẪU] Điện mặt trời cho trang trại");
@@ -1356,7 +1339,6 @@ test("landing page: tạo từ mẫu, SEO, ẩn header, xuất bản, /<slug> v�
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`landing-settings-${width}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
@@ -1411,7 +1393,7 @@ test("landing page: vượt giới hạn gói bị chặn ở server, không c�
 });
 
 // E12-S08 — A/B hero title/CTA on a landing. admin-e7-b (premium) gets a published `e2e-ab` landing (hero + lead-form).
-test("landing a/b: bật B, khách được gán ổn định, lead ghi phiên bản, chọn thắng", async ({ page, browser }, info) => {
+test("landing a/b: bật B, khách được gán ổn định, lead ghi phiên bản, chọn thắng", async ({ page, browser }) => {
   test.setTimeout(300_000);
   const site = "admin-e7-b", publicUrl = `http://${site}.${platformDomain}:3212/e2e-ab`;
   const pageId = fixture("ab-landing", site, "premium").split("\n").at(-1)!;
@@ -1433,7 +1415,6 @@ test("landing a/b: bật B, khách được gán ổn định, lead ghi phiên b
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`ab-panel-${width}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -1537,7 +1518,7 @@ test("landing a/b: gói không có abTest bị chặn ở server", async ({ page
   } finally { fixture("landing-limit", "restore"); }
 });
 
-test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản lý", async ({ page, browser }, info) => {
+test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản lý", async ({ page, browser }) => {
   const site = "admin-e9", url = origin(site) + "/ten-mien";
   await login(page, "owner@demo.vn", password(), site);
   await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
@@ -1546,7 +1527,6 @@ test("E9-S01 owner thêm tên miền và chỉ xem khi bị thu quyền quản l
   await page.getByRole("button", { name: "Thêm tên miền" }).click();
   await expect(page.getByRole("article", { name: "admin-e9.test", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Đặt làm tên miền chính" })).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("domains-owner.png"), fullPage: true });
   const noJS = await browser.newPage({ javaScriptEnabled: false, storageState: await page.context().storageState() });
   try {
     await noJS.goto(url);

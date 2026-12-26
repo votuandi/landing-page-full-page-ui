@@ -42,10 +42,3 @@ jobs:
     uses: ./.github/workflows/visual.yml
     with:
       periodic: true
-
-  thumbnails:
-    needs: cadence
-    if: needs.cadence.outputs.due == 'true'
-    uses: ./.github/workflows/thumbnails.yml
-    with:
-      periodic: true

@@ -47,8 +47,8 @@ Lệnh git chỉ đọc (`git status`, `git diff`, `git log`, `git show origin/t
   - `test-driven-development` khi viết test; `debugging-and-error-recovery` khi lệnh kiểm tra lỗi chưa rõ nguyên nhân.
   - `codegraph` (CLI `codegraph explore|node|callers|impact`) để định vị code thay vì đọc cả cây.
   - `verification-before-completion` trước khi ghi `DONE`: chỉ báo qua khi đã chạy lệnh và thấy output.
-- Skill theo việc: `playwright-cli` chụp bằng chứng UI khi MCP `playwright` không kết nối được — không tự viết script
-  chụp ảnh riêng; `security-and-hardening` cho tenant/auth/upload; `source-driven-development` khi tra tài liệu thư viện.
+- Skill theo việc: `playwright-cli` kiểm UI khi MCP `playwright` không kết nối được — không tự viết script
+  riêng, không chụp ảnh; `security-and-hardening` cho tenant/auth/upload; `source-driven-development` khi tra tài liệu thư viện.
 - Tiết kiệm token: sửa bằng công cụ sửa file theo đoạn (không chạy script python/sed có escape phức tạp cho code);
   không in log dài (chỉ đuôi khi lỗi); build/e2e chạy một lần ở cuối, không sau mỗi chỉnh nhỏ.
 - Chia thay đổi thành các commit nhỏ theo bước (ghi trong "Commit đề xuất"): `<type>(<scope>): <mô tả> [<ID>]`.

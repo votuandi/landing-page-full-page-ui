@@ -37,24 +37,9 @@ test("E12-S07: page templates/settings do not change existing lab pixels", () =>
   for (const file of ["packages/presets/src/pageTemplates.ts", "packages/presets/src/pageSettings.ts", "packages/presets/src/index.ts"]) {
     const checks = affectedChecks([file]);
     assert.ok(checks.includes("db") && checks.includes("e2e:tenant"));
-    for (const name of ["matrix", "visual", "thumbnails"]) assert.ok(!checks.includes(name), `${file}: ${name}`);
+    for (const name of ["matrix", "visual"]) assert.ok(!checks.includes(name), `${file}: ${name}`);
   }
-  for (const name of ["matrix", "visual", "thumbnails"]) assert.ok(affectedChecks(["packages/presets/src/pages.ts"]).includes(name));
-});
-
-test("thumbnails chạy khi đầu vào lab đổi", () => {
-  for (const file of ["packages/sections/src/hero/t15.tsx", "packages/themes/t15/theme.ts", "apps/web/src/app/(site)/lab/sections/[type]/page.tsx",
-    "tooling/visual/thumbnails.mts", "apps/admin/public/section-thumbs/t15/hero--t15.webp", "packages/cms-ui/src/sections/thumbnails.generated.ts", ".github/workflows/thumbnails.yml"]) {
-    assert.ok(affectedChecks([file]).includes("thumbnails"), file);
-  }
-  for (const file of ["apps/web/src/components/preview/BuilderCanvas.tsx", "apps/admin/src/app/(admin)/trang/[pageId]/builder/SectionLibrary.tsx",
-    "packages/presets/src/structure.ts", "tooling/visual/README.md", "scripts/ci/checks-map.mjs", "packages/sections/src/__tests__/hero.test.ts"]) {
-    assert.ok(!affectedChecks([file]).includes("thumbnails"), file);
-  }
-  for (const file of ["tooling/visual/thumbnails.mts", "apps/admin/public/section-thumbs/t15/hero--t15.webp", "packages/cms-ui/src/sections/thumbnails.generated.ts", ".github/workflows/thumbnails.yml"]) {
-    assert.ok(!affectedChecks([file]).includes("matrix"), file);
-  }
-  assert.ok(!affectedChecks(["apps/web/package.json"], { links: { "apps/web/package.json": ["packages/storage/"] } }).includes("thumbnails"));
+  for (const name of ["matrix", "visual"]) assert.ok(affectedChecks(["packages/presets/src/pages.ts"]).includes(name));
 });
 
 test("E12-S02: preview builder chọn admin/preview, không kéo matrix/visual", () => {
@@ -298,4 +283,11 @@ test("browserMatrix: mỗi bộ e2e một job, tenant chia shard khi chạy tr�
   // Bộ e2e mới phải có job: khai báo trong BROWSER_SHARDS hoặc thêm vào danh sách có job riêng ở đây.
   const own = ["e2e:admin", "e2e:journey", "e2e:sections"], covered = new Set([...own, ...full.map(({ suite }) => "e2e:" + suite)]);
   assert.deepEqual(Object.keys(CHECKS).filter(name => name.startsWith("e2e:") && !covered.has(name)), []);
+});
+
+test("sửa hơn 10 test trong một bộ → chạy cả file để chia shard, không dồn vào một runner", () => {
+  const spec = "tooling/visual/admin.spec.ts", scope = (n) => e2eScope([spec], `diff --git a/${spec} b/${spec}\n@@ -0,0 +1 @@\n`
+    + Array.from({ length: n }, (_, i) => `+test("ca ${i}", async () => {});`).join("\n")).find(s => s.name === "e2e:admin");
+  assert.equal(scope(10).mode, "grep");
+  assert.deepEqual(scope(11), { name: "e2e:admin", mode: "files", files: [spec] });
 });

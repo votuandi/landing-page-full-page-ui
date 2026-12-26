@@ -1,11 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { existsSync, readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { collectColorSamples, findOffTokenColors } from "./matrix-colors";
 import { matrixTypes, matrixThemes, matrixVariants } from "./matrix";
-import { baselineCells } from "./matrix-baseline.js";
 import { matrixCaptureCss } from "./matrix-capture";
 
 test("matrix capture excludes global widgets and preserves widgets inside the cell", async ({ page }) => {
@@ -29,16 +26,6 @@ test("painted SVG colors: lines use stroke while area shapes also use fill", asy
 // Interleave types so each shard gets a mix of small and expensive sections.
 for (const selectedTheme of matrixThemes) for (const type of matrixTypes) {
   test(`${type}/${selectedTheme}`, async ({ page, colorScheme, viewport }, testInfo) => {
-    const updating = testInfo.config.updateSnapshots !== "none";
-    const manifest = JSON.parse(readFileSync(resolve(`__screenshots__/${process.platform}/matrix-manifest.json`), "utf8")) as {
-      types: Record<string, string[]>; themes: string[];
-    };
-    const oldCells = new Set(baselineCells(manifest));
-    // Base source can legitimately predate a type/theme added by this PR.
-    if (updating && (!manifest.types[type] || !manifest.themes.includes(selectedTheme))) {
-      test.skip(true, "Cell is new relative to exact base");
-      return;
-    }
     const mode = colorScheme === "dark" ? "dark" : "light";
     await page.addInitScript((value) => {
       localStorage.setItem("t15-theme", value);
@@ -62,15 +49,13 @@ for (const selectedTheme of matrixThemes) for (const type of matrixTypes) {
       window.scrollTo({ top: 0, behavior: "instant" });
     });
     await page.waitForLoadState("networkidle");
-    await page.waitForFunction(() => Array.from(document.images).every((image) => image.complete));
-    await page.evaluate(() => Promise.all(Array.from(document.images).map((image) => image.decode().catch(() => {}))));
     await page.mouse.move(-1, -1);
     expect(errors, "No browser runtime errors").toEqual([]);
     const palettes = JSON.parse(await page.locator("#lab-palette").textContent() ?? "{}") as Record<string, {
       supportsDark: boolean; light: Record<string, string>; dark: Record<string, string>;
     }>;
     const cells = page.locator("[data-lab-cell]");
-    expect(await cells.count()).toBe((updating ? manifest.types[type] : matrixVariants[type]).length);
+    expect(await cells.count()).toBe(matrixVariants[type].length);
     await expect(page.locator(`[data-lab-theme-id]:not([data-lab-theme-id="${selectedTheme}"])`)).toHaveCount(0);
     // One axe traversal per page; attribute each violation to its cell below.
     const axe = await new AxeBuilder({ page }).include("[data-lab-cell]").withRules(["color-contrast"]).analyze();
@@ -97,17 +82,6 @@ for (const selectedTheme of matrixThemes) for (const type of matrixTypes) {
         results.push({ type, variant, theme, mode, viewport: viewport!.width, project: testInfo.project.name,
           offToken, contrast, incomplete });
         expect.soft(offToken, `${type}/${variant}/${theme}: màu ngoài token`).toEqual([]);
-        const file = `${variant}--${theme}.png`;
-        const name = [type, file];
-        await writeFile(testInfo.outputPath("cells.json"), JSON.stringify(results, null, 2));
-        if (!updating && !oldCells.has(name.join("/"))) {
-          testInfo.annotations.push({ type: "baseline-new", description: name.join("/") });
-          continue;
-        }
-        if (!updating) expect(existsSync(testInfo.snapshotPath(type, file)), `Existing base snapshot missing: ${name.join("/")}`).toBe(true);
-        await expect.soft(cell).toHaveScreenshot(name, {
-          mask: [cell.locator(".t15-marquee, iframe, video"), cell.locator("dd.tabular-nums, .tabular-nums")],
-        });
       }
     } finally {
       await writeFile(testInfo.outputPath("cells.json"), JSON.stringify(results, null, 2));

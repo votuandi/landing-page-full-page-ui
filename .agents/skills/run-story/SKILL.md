@@ -104,7 +104,7 @@ Thiếu thiết kế/đổi scope lớn → trả planner và Codex chính quy�
 Sau khi writer đã dừng, spawn tester mới. Tester tự đọc AC/plan/diff, tìm case thiếu và chạy lệnh thật.
 Mở `verification-before-completion`, `webapp-testing` khi e2e, skill debug khi lỗi. Chạy doctor trước test.
 Chạy `pnpm audit --prod --audit-level high` trước bộ dài. Lấy scope từ checks-map và plan: typecheck/lint/test package bị ảnh hưởng, lint token khi liên quan,
-DB/e2e mới/sửa, smoke journey theo bảng; kiểm build theo policy. `S.regression.due` chỉ dự báo lịch sau merge. Pixel đổi → visual/matrix theo bảng;
+DB/e2e mới/sửa, smoke journey theo bảng; kiểm build theo policy. `S.regression.due` chỉ dự báo lịch sau merge. Giao diện đổi → pages/matrix theo bảng, không chụp ảnh;
 thiếu trigger thì sửa bảng kèm test. Không tự bỏ required check.
 
 Tester được thêm test/fixture được giao; bug production → trả implementer sửa, không âm thầm sửa rồi tự xác nhận.
@@ -133,7 +133,7 @@ reviewer cùng loại model nhưng phiên độc lập. Không sửa helper/rout
 
 Kiểm PR mở theo head/base: có → cập nhật; chưa có → GitHub connector, rồi `gh pr create --body-file`.
 Lưu `pr.json`, gắn `agent:codex`. Không tự gắn `regression` hoặc tạo commit rỗng khi đến hạn.
-Pixel đổi → ghi `Visual intended: …` đúng quy ước. Không bắt người dùng tự tạo PR.
+Không bắt người dùng tự tạo PR.
 `--no-pr` → dừng PARTIAL sau test/commit, ghi rõ chưa có PR/review độc lập/CI nếu chưa chạy.
 
 ## 5. Reviewer mới và vòng sửa đến mergeable

@@ -28,7 +28,7 @@ for (const width of [390, 1440]) test(`t08 preset and t15 override render at ${w
   page.on("pageerror", (error) => errors.push(error.message));
   const primary: string[] = [];
   mkdirSync(evidence, { recursive: true });
-  for (const [label, url] of [["after", route], ["theme-t15", route + "?theme=t15"]]) {
+  for (const url of [route, route + "?theme=t15"]) {
     expect((await page.goto(url, { waitUntil: "networkidle" }))?.status()).toBe(200);
     await stable(page);
     await expect(page.locator("[data-section-type]")).toHaveCount(15);
@@ -39,7 +39,6 @@ for (const width of [390, 1440]) test(`t08 preset and t15 override render at ${w
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await page.locator("img").evaluateAll((imgs) => imgs.filter((img) => !(img as HTMLImageElement).naturalWidth).map((img) => img.getAttribute("src")))).toEqual([]);
     primary.push(await page.locator('[data-section-type="energy-monitoring"] section').evaluate((el) => getComputedStyle(el).backgroundColor));
-    await page.screenshot({ path: resolve(evidence, `${label}-${width}.jpg`), fullPage: true, type: "jpeg", quality: 15, animations: "disabled" });
   }
   expect(primary[0]).not.toBe(primary[1]);
   expect(errors).toEqual([]);

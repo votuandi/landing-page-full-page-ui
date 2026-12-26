@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const TYPES = ["site-header", "hero", "segments", "packages", "calculator", "lead-form", "site-footer"];
 
-test("segment grid synchronizes packages and calculator without reloading, including reverse selection", async ({ page }, testInfo) => {
+test("segment grid synchronizes packages and calculator without reloading, including reverse selection", async ({ page }) => {
   await page.goto("/lab/sections/t15", { waitUntil: "networkidle" });
   await page.evaluate(() => { (window as Window & { __noReload?: number }).__noReload = 1; });
   const packages = page.locator("#goi-giai-phap");
@@ -18,7 +18,6 @@ test("segment grid synchronizes packages and calculator without reloading, inclu
   expect(await page.evaluate(() => (window as Window & { __noReload?: number }).__noReload)).toBe(1);
   await calculator.getByText("Nhà xưởng", { exact: true }).click();
   await expect(packages.getByRole("button", { name: "Nhà xưởng", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await testInfo.attach("shared-segment", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("without segment grid, defaults, estimation, package prefill and URL segment still work", async ({ page }) => {
@@ -82,7 +81,7 @@ test("segment grid retains visible content and navigation without JavaScript", a
   } finally { await context.close(); }
 });
 
-test("7 section luồng chuyển đổi t15 render từ fixture, dự toán và tab gói tương tác được", async ({ page }, testInfo) => {
+test("7 section luồng chuyển đổi t15 render từ fixture, dự toán và tab gói tương tác được", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   page.on("pageerror", (error) => errors.push(error.message));
@@ -115,7 +114,6 @@ test("7 section luồng chuyển đổi t15 render từ fixture, dự toán và 
   await expect(calc.getByText(/Đang hỏi giá: Gói Trại nhỏ/)).toBeVisible();
 
   expect(errors).toEqual([]);
-  await testInfo.attach("lab-t15", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("lab t15 render tiếng Anh qua site.locale", async ({ page }) => {

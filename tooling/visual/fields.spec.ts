@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("link calculator gửi prefill qua bus và giữ nguyên trang", async ({ page }, testInfo) => {
+test("link calculator gửi prefill qua bus và giữ nguyên trang", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/lab/fields", { waitUntil: "networkidle" });
@@ -15,7 +15,6 @@ test("link calculator gửi prefill qua bus và giữ nguyên trang", async ({ p
   await expect(page.getByTestId("calc-prefill")).toHaveText("{}");
   expect(page.url()).toBe(url);
   expect(errors).toEqual([]);
-  await testInfo.attach("fields-lab", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("richText độc hiển thị dạng chữ và không tạo script/ảnh", async ({ page }) => {
