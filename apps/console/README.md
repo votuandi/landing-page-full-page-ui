@@ -58,3 +58,9 @@ Mở site rồi chọn tab **Tài khoản**. Trang liệt kê nhân viên của 
 - **Chuyển quyền chủ sở hữu** nằm ở dòng của chủ sở hữu, người nhận phải đang hoạt động. Console không cho khóa chủ sở hữu đang hoạt động cuối cùng.
 
 Console không xem được mật khẩu của khách. Link và mật khẩu tạm không ghi vào nhật ký. Khi dev, đặt `ADMIN_PUBLIC_PORT` để link trỏ đúng cổng CMS.
+
+## Tính năng & quyền (E15-S05)
+
+Mở **Site**, chọn site rồi vào **Tính năng & quyền**. “Theo gói” gồm cả tính năng thêm và dùng thử. “Hiệu lực” tính cả trạng thái site, lệnh tắt toàn nền tảng, thời hạn và tính năng phụ thuộc. Chọn **Chỉnh** để bật hoặc tắt riêng, ghi lý do tối đa 500 ký tự. Hạn mới tính hết ngày theo giờ Việt Nam. Để trống nếu không giới hạn. Chọn **Mặc định theo gói** để xóa ngoại lệ. Giới hạn cho phép cộng từ 1 đến 9999, nhập 0 hoặc để trống để xóa mức cộng.
+
+Trong **Quyền trong CMS**, chọn quyền cần tắt cho mọi vai trò, kể cả ghost. Bỏ chọn chỉ khôi phục quyền vốn có của vai trò. Khi tắt **Đổi mật khẩu**, người dùng có mật khẩu tạm sẽ không thể hoàn tất đăng nhập. Lý do thay đổi quyền là tùy chọn và chỉ lưu trong nhật ký. Mỗi lần thay đổi đều ghi nhật ký và yêu cầu làm mới cache của site. Nếu tab đã cũ, kiểm tra lại dữ liệu hiện tại trước khi lưu.
