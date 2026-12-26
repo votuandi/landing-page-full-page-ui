@@ -25,7 +25,7 @@ export default async function AuditTrail({ searchParams }: { searchParams: Promi
         <option value="">Tất cả</option><option value="system">Hệ thống</option><option value="site">Tài khoản của site</option>
         {admins.map(row => <option key={row.id} value={row.id}>{row.name} ({row.email})</option>)}
       </Select>
-      <label className="field min-w-0">Hành động<input name="action" defaultValue={action} placeholder="domain. hoặc tenant.plan.change" autoCapitalize="none" spellCheck={false} /></label>
+      <label className="field min-w-0">Hành động<input name="action" defaultValue={action} placeholder="domain. hoặc tenant.plan.change…" autoCapitalize="none" spellCheck={false} /></label>
       <label className="field min-w-0">Từ ngày<input type="date" name="from" defaultValue={from} /></label>
       <label className="field min-w-0">Đến ngày<input type="date" name="to" defaultValue={to} /></label>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="reads" value="1" defaultChecked={Boolean(reads)} className="h-5 w-5 accent-primary" />Hiện cả lượt xem</label>

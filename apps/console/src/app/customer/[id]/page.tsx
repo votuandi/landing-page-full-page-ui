@@ -9,6 +9,7 @@ import { Notice } from "../../parts";
 import { Shell } from "../../shell";
 import { removeCustomer } from "../actions";
 import { CustomerForm } from "../form";
+import { Submit } from "../../submit";
 
 export default async function CustomerDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const { session } = await requireSession();
@@ -32,7 +33,7 @@ export default async function CustomerDetail({ params, searchParams }: { params:
       <summary className="quiet">Xóa customer</summary>
       <form action={removeCustomer.bind(null, customer.id)} className="space-y-3 rounded-button bg-bg-sun p-4">
         <p className="text-sm">Xóa vĩnh viễn thông tin liên hệ và ghi chú của <strong className="break-words">{customer.name}</strong>. Chỉ xóa được khi customer không còn site.</p>
-        <button className="action">Xác nhận xóa</button>
+        <Submit>Xác nhận xóa</Submit>
       </form>
     </details>
   </Shell>;

@@ -10,6 +10,7 @@ import { Shell } from "../../shell";
 import { config } from "../../ten-mien/config";
 import { assignCustomer, renameSite, savePlan, setStatus } from "../actions";
 import { PlanLine, SiteFacts } from "../facts";
+import { Submit } from "../../submit";
 
 export default async function SiteDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const { session } = await requireSession();
@@ -56,7 +57,7 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
           <div className="min-w-0 flex-1 basis-64"><Select id="customer" label="Customer" name="customerId" value={site.customer?.id ?? ""}>
             <option value="">Chưa gắn customer</option>{customers.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
           </Select></div>
-          <button className="action">Lưu customer</button>
+          <Submit>Lưu customer</Submit>
         </form>
         <Link className="quiet" href={site.customer ? "/customer/" + site.customer.id : "/customer/moi"}>{site.customer ? "Xem customer" : "Thêm customer mới"}</Link>
       </section>
@@ -81,7 +82,7 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
                 </label>)}
             </fieldset>
           </details>
-          <button className="action justify-self-start">Lưu gói</button>
+          <Submit className="justify-self-start">Lưu gói</Submit>
         </form>
       </section>
 
@@ -90,13 +91,13 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
         <div className="divide-y divide-line/15 border-y border-line/15">
           {site.status === "suspended" ? <form aria-label="Trạng thái site" action={setStatus.bind(null, site.id, "active")} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <p className="min-w-0 flex-1 basis-64 text-sm">Site đang tạm ngưng: trang công khai trả lỗi 403 và CMS không đăng nhập được.</p>
-            <button className="action">Kích hoạt lại</button>
+            <Submit>Kích hoạt lại</Submit>
           </form> : <details>
             <summary className="quiet">Tạm ngưng site</summary>
             <form aria-label="Trạng thái site" action={setStatus.bind(null, site.id, "suspended")} className="mb-4 space-y-3 rounded-button bg-bg-sun p-4">
               <p className="text-sm">Khách truy cập sẽ thấy lỗi 403 và mọi tài khoản bị chặn khỏi CMS trong tối đa 60 giây. Nội dung được giữ nguyên.</p>
               <label className="field">Lý do<input name="reason" required maxLength={200} /></label>
-              <button className="action">Xác nhận tạm ngưng</button>
+              <Submit>Xác nhận tạm ngưng</Submit>
             </form>
           </details>}
           <details>
@@ -105,7 +106,7 @@ export default async function SiteDetail({ params, searchParams }: { params: Pro
               <p className="text-sm">Địa chỉ hiện tại <strong className="break-all" translate="no">{site.slug}.{platformDomain}</strong> sẽ chuyển hướng về tên miền chính thêm 90 ngày.</p>
               <p className="text-sm">CMS chuyển sang địa chỉ mới trong tối đa 60 giây và người dùng phải đăng nhập lại ở đó. Tên đăng nhập giữ nguyên. Link mời và đặt lại mật khẩu đã gửi sẽ không dùng được nữa.</p>
               <label className="field">Subdomain mới<input name="slug" required minLength={3} maxLength={63} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
-              <button className="action">Xác nhận đổi subdomain</button>
+              <Submit>Xác nhận đổi subdomain</Submit>
             </form>
           </details>
         </div>
